@@ -148,7 +148,8 @@ oUF.Tags.Methods["mania:difficulty"] = function(unit)
 	return "|c" .. C_ColorUtil.GenerateTextColorCode(color)
 end
 
-oUF.Tags.Events["mania:difficulty"] = oUF.Tags.Events["difficulty"]
+oUF.Tags.Events["mania:difficulty"] = "UNIT_FACTION UNIT_LEVEL PLAYER_LEVEL_CHANGED"
+oUF.Tags.SharedEvents.PLAYER_LEVEL_CHANGED = true
 
 if ns:IsForever() then
 	oUF.Tags.Methods["mania:firstname"] = function(unit, realUnit)
