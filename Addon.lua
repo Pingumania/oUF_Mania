@@ -122,7 +122,7 @@ function ns:OnLoad()
 	oUF_ManiaDB.profileKeys = oUF_ManiaDB.profileKeys or {}
 	PruneUnknownKeys()
 
-	local charKey = UnitName("player") .. " - " .. GetRealmName()
+	local charKey = ns:GetProfileKey()
 	local profileName = oUF_ManiaDB.profileKeys[charKey] or DEFAULT_PROFILE
 
 	oUF_ManiaDB.profileKeys[charKey] = profileName
