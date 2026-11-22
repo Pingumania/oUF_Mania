@@ -129,8 +129,6 @@ local ICON_FILES = {
 	["QuestNormal"] = { size = 64, canvas = 64 },
 	["QuestPortraitIcon-Alliance"] = { size = 88, canvas = 128 },
 	["QuestPortraitIcon-Horde"] = { size = 96, canvas = 128 },
-	["UI-HUD-UnitFrame-Player-PVP-AllianceIcon"] = { size = 41, canvas = 64 },
-	["UI-HUD-UnitFrame-Player-PVP-HordeIcon"] = { size = 44, canvas = 64 },
 	[PVP_FFA_ATLAS] = { size = 88, canvas = 128 },
 	["UI-LFG-RoleIcon-Tank-Micro"] = { size = 61, canvas = 64 },
 	["UI-LFG-RoleIcon-Healer-Micro"] = { size = 61, canvas = 64 },
@@ -171,10 +169,29 @@ for atlas, info in pairs(ICON_FILES) do
 	end
 end
 
+local GAME_ICON_ZOOM = 0.08
+local GAME_ICON_CANVAS = 64
+local GAME_ICON_INSET = GAME_ICON_ZOOM * GAME_ICON_CANVAS
+
+local BANNER_ALLIANCE = ICON_MEDIA .. "pvp-banner-alliance"
+local BANNER_HORDE = ICON_MEDIA .. "pvp-banner-horde"
+local SQUARE_ALLIANCE = ICON_MEDIA .. "pvp-square-alliance"
+local SQUARE_HORDE = ICON_MEDIA .. "pvp-square-horde"
+
+local GAME_ICONS = {
+	[BANNER_ALLIANCE] = true,
+	[BANNER_HORDE] = true,
+	[SQUARE_ALLIANCE] = true,
+	[SQUARE_HORDE] = true,
+}
+
 function ns:SetIcon(texture, atlas)
 	local info = ICON_FILES[atlas]
 
-	if info then
+	if GAME_ICONS[atlas] then
+		texture:SetTexture(atlas)
+		texture:SetTexCoord(GAME_ICON_ZOOM, 1 - GAME_ICON_ZOOM, GAME_ICON_ZOOM, 1 - GAME_ICON_ZOOM)
+	elseif info then
 		texture:SetTexture(info.file, nil, nil, "TRILINEAR")
 		texture:SetTexCoord(0, info.coord, 0, info.coord)
 	else
@@ -185,6 +202,10 @@ end
 function ns:CreateIconMarkup(atlas, size)
 	local info = ICON_FILES[atlas]
 
+	if GAME_ICONS[atlas] then
+		return ("|T%s:%d:%d:0:0:%d:%d:%d:%d:%d:%d|t"):format(atlas, size, size, GAME_ICON_CANVAS, GAME_ICON_CANVAS, GAME_ICON_INSET, GAME_ICON_CANVAS - GAME_ICON_INSET, GAME_ICON_INSET, GAME_ICON_CANVAS - GAME_ICON_INSET)
+	end
+
 	if info then
 		return ("|T%s:%d:%d:0:0:%d:%d:0:%d:0:%d|t"):format(info.markupFile, size, size,
 			info.markupCanvas, info.markupCanvas, info.markupSize, info.markupSize)
@@ -194,28 +215,36 @@ function ns:CreateIconMarkup(atlas, size)
 end
 
 local PVP_ICON_STYLES = {
-	{ value = "unitframe", label = "Unit frame icon",
-		Alliance = "UI-HUD-UnitFrame-Player-PVP-AllianceIcon",
-		Horde = "UI-HUD-UnitFrame-Player-PVP-HordeIcon", FFA = PVP_FFA_ATLAS },
+	{ value = "smallcircle", label = "Small circle",
+		Alliance = "UI-HUD-UnitFrame-SmallCircle-Alliance", Horde = "UI-HUD-UnitFrame-SmallCircle-Horde",
+		FFA = PVP_FFA_ATLAS },
 	{ value = "questportrait", label = "Quest portrait",
 		Alliance = "QuestPortraitIcon-Alliance", Horde = "QuestPortraitIcon-Horde",
 		FFA = PVP_FFA_ATLAS },
+	{ value = "banner", label = "Battle standard",
+		Alliance = BANNER_ALLIANCE, Horde = BANNER_HORDE,
+		FFA = PVP_FFA_ATLAS },
+	{ value = "square", label = "Square icon",
+		Alliance = SQUARE_ALLIANCE, Horde = SQUARE_HORDE,
+		FFA = PVP_FFA_ATLAS },
 }
 
-local PVP_STYLE_DEFAULT = PVP_ICON_STYLES[1].value
+local function GetPvPStyle()
+	for _, style in ipairs(PVP_ICON_STYLES) do
+		if style.value == ns.db.pvpIcon then
+			return style
+		end
+	end
+
+	return PVP_ICON_STYLES[1]
+end
 
 function ns:GetPvPIconStyles()
 	return PVP_ICON_STYLES
 end
 
 function ns:GetPvPIconStyle()
-	for _, style in ipairs(PVP_ICON_STYLES) do
-		if style.value == ns.db.pvpIcon then
-			return style.value
-		end
-	end
-
-	return PVP_STYLE_DEFAULT
+	return GetPvPStyle().value
 end
 
 function ns:SetPvPIconStyle(value)
@@ -227,34 +256,35 @@ end
 local pvpAtlasExists = {}
 
 function ns:GetPvPIcon(status)
-	if not status then
-		return nil
-	end
-
-	local value = ns:GetPvPIconStyle()
-	local atlas
-
-	for _, style in ipairs(PVP_ICON_STYLES) do
-		if style.value == value then
-			atlas = style[status]
-			break
-		end
-	end
+	local atlas = status and GetPvPStyle()[status]
 
 	if not atlas then
 		return nil
 	end
 
 	if pvpAtlasExists[atlas] == nil then
-		pvpAtlasExists[atlas] = ICON_FILES[atlas] ~= nil or C_Texture.GetAtlasInfo(atlas) ~= nil
+		pvpAtlasExists[atlas] = GAME_ICONS[atlas] or ICON_FILES[atlas] ~= nil or C_Texture.GetAtlasInfo(atlas) ~= nil
 	end
 
 	return pvpAtlasExists[atlas] and atlas or nil
 end
 
 local function PvPPostUpdate(element, unit, status)
-	local atlas = ns:GetPvPIcon(status)
 	local size = ns:GetElementSize(element.__owner.unitKey, "pvp")
+	local ffa, faction
+
+	if not status then
+		ffa = UnitIsPVPFreeForAll(unit)
+		faction = UnitFactionGroup(unit)
+
+		if not issecretvalue(ffa) and ffa then
+			status = "FFA"
+		elseif not issecretvalue(faction) then
+			status = faction
+		end
+	end
+
+	local atlas = ns:GetPvPIcon(status)
 
 	if atlas then
 		ns:SetIcon(element, atlas)
