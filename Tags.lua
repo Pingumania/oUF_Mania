@@ -133,8 +133,11 @@ end
 local smartLevel = oUF.Tags.Methods["smartlevel"]
 
 oUF.Tags.Methods["mania:smartlevel"] = function(unit)
-	if UnitClassification(unit) ~= "worldboss"
-		and UnitEffectiveLevel(unit) >= (GetMaxPlayerLevel() or 0) then
+	if UnitClassification(unit) == "worldboss" then
+		return "??"
+	end
+
+	if UnitEffectiveLevel(unit) >= (GetMaxPlayerLevel() or 0) then
 		return ""
 	end
 
