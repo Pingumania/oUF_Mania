@@ -643,7 +643,6 @@ function ns:CreateGlow(parent)
 	local glow = CreateFrame("Frame", nil, parent)
 	local piece, from, to
 
-	glow:SetFrameLevel(parent:GetFrameLevel())
 	glow.pieces = {}
 	glow.corners = {}
 
@@ -666,6 +665,7 @@ end
 
 local function CreateThreatGlow(frame)
 	local threat = ns:CreateGlow(frame)
+	threat:SetFrameLevel(frame:GetFrameLevel() + ns.FRAME_LEVEL.GLOW)
 
 	threat.status = { 1, 1, 1 }
 	threat.color = { 1, 1, 1 }
@@ -1873,11 +1873,7 @@ function ns:ApplyTags(frame)
 	end
 end
 
-local function GetLevelHolder(frame, level)
-	if level == 0 then
-		return frame
-	end
-
+function ns:GetLevelHolder(frame, level)
 	frame.levelHolders = frame.levelHolders or {}
 
 	local holder = frame.levelHolders[level]
@@ -1885,7 +1881,7 @@ local function GetLevelHolder(frame, level)
 	if not holder then
 		holder = CreateFrame("Frame", nil, frame)
 		holder:SetAllPoints()
-		holder:SetFrameLevel(frame:GetFrameLevel() + level)
+		holder:SetFrameLevel(frame:GetFrameLevel() + ns.FRAME_LEVEL.BASE + level)
 		frame.levelHolders[level] = holder
 	end
 
@@ -1893,7 +1889,7 @@ local function GetLevelHolder(frame, level)
 end
 
 local function ApplyLevel(frame, region, unit, element)
-	local holder = GetLevelHolder(frame, ns:GetElementLevel(unit, element))
+	local holder = ns:GetLevelHolder(frame, ns:GetElementLevel(unit, element))
 
 	if region:GetParent() ~= holder then
 		region:SetParent(holder)

@@ -11,7 +11,6 @@ local DIVIDER_TOP = 7 / 16
 local DIVIDER_BOTTOM = 9 / 16
 local SHADOW_START = 10 / 16
 ns.BAR_INSET = BORDER_THICKNESS - 1
-local BORDER_LEVEL = 5
 
 local TEXTURE_TEXELS = 16
 local EDGE_TEXELS = TEXTURE_TEXELS * (1 - BORDER_TRIM)
@@ -268,7 +267,7 @@ end
 
 local function AddPanel(frame)
 	local index = #frame.borderPanels + 1
-	local panel = frame:CreateTexture(nil, "BACKGROUND")
+	local panel = (frame.borderBackdrop or frame):CreateTexture(nil, "BACKGROUND")
 	local side, left, right, edge
 
 	ns:PaintDefaultBackground(panel)
@@ -286,7 +285,7 @@ end
 function ns:CreateBorder(frame)
 	local overlay = CreateFrame("Frame", nil, frame)
 	overlay:SetAllPoints()
-	overlay:SetFrameLevel(frame:GetFrameLevel() + BORDER_LEVEL)
+	overlay:SetFrameLevel(frame:GetFrameLevel() + ns.FRAME_LEVEL.BORDER)
 	frame.borderOverlay = overlay
 
 	local corners = {}

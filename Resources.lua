@@ -180,10 +180,11 @@ local function EnsureSlot(frame, key)
 	frame.resourceSlots = slots
 
 	local holder = CreateFrame("Frame", nil, frame)
+	holder:SetFrameLevel(frame:GetFrameLevel() + ns.FRAME_LEVEL.BAR)
 	holder:Hide()
 
 	local box = CreateFrame("Frame", nil, frame)
-	box:SetFrameLevel(frame:GetFrameLevel())
+	box:SetFrameLevel(frame:GetFrameLevel() + ns.FRAME_LEVEL.BASE)
 	ns:CreateBorder(box)
 	box:Hide()
 

@@ -573,7 +573,7 @@ local function CreateButton(container, button)
 
 	local clip = CreateFrame("Frame", nil, holder)
 	clip:SetAllPoints(icon)
-	clip:SetFrameLevel(holder:GetFrameLevel() + 1)
+	clip:SetFrameLevel(holder:GetFrameLevel() + ns.FRAME_LEVEL.BAR)
 	clip:SetClipsChildren(true)
 
 	local cooldown = CreateFrame("Cooldown", nil, clip, "CooldownFrameTemplate")
@@ -587,7 +587,7 @@ local function CreateButton(container, button)
 
 	local overlay = CreateFrame("Frame", nil, button)
 	overlay:SetAllPoints(holder)
-	overlay:SetFrameLevel(holder.borderOverlay:GetFrameLevel() + 1)
+	overlay:SetFrameLevel(holder:GetFrameLevel() + ns.FRAME_LEVEL.OVERLAY)
 
 	local count = overlay:CreateFontString(nil, "OVERLAY")
 	count:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 1, 0)
@@ -868,6 +868,7 @@ local function ApplyAuraFrame(frame)
 
 			if not container then
 				container = frame.auraPool:Acquire()
+				container:SetFrameLevel(frame:GetFrameLevel() + ns.FRAME_LEVEL.BAR)
 				container.frame = frame
 				containers[key] = container
 			end

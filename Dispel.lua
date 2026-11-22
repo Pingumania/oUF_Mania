@@ -25,7 +25,7 @@ local function BuildParts(frame, parent, Register)
 	local parts = {}
 	local healthTexture = frame.Health:GetStatusBarTexture()
 
-	local fill = CreatePart(parent, frame.Health:GetFrameLevel() + 1)
+	local fill = CreatePart(parent, frame:GetFrameLevel() + ns.FRAME_LEVEL.BAR_FILL)
 	local texture = fill:CreateTexture(nil, "ARTWORK")
 	texture:SetTexture(healthTexture:GetTexture())
 	texture:SetAllPoints(healthTexture)
@@ -33,7 +33,7 @@ local function BuildParts(frame, parent, Register)
 	parts.fill = fill
 	parts.fillTexture = texture
 
-	local tint = CreatePart(parent, frame.healthOverlay:GetFrameLevel() - 1)
+	local tint = CreatePart(parent, frame:GetFrameLevel() + ns.FRAME_LEVEL.BAR_ABSORB)
 	tint:SetAlpha(TINT_ALPHA)
 	texture = tint:CreateTexture(nil, "ARTWORK")
 	texture:SetTexture(WHITE)
@@ -41,7 +41,7 @@ local function BuildParts(frame, parent, Register)
 	Register(texture, COLOR_STYLE)
 	parts.tint = tint
 
-	local icon = CreatePart(parent, frame.healthOverlay:GetFrameLevel() + 1)
+	local icon = CreatePart(parent, frame:GetFrameLevel() + ns.FRAME_LEVEL.BORDER)
 	texture = icon:CreateTexture(nil, "ARTWORK")
 	ns:SetSize(texture, ICON_SIZE, ICON_SIZE)
 	texture:SetPoint("CENTER", frame.healthBox, "CENTER", 0, 0)
@@ -49,7 +49,7 @@ local function BuildParts(frame, parent, Register)
 	parts.icon = icon
 
 	local glow = ns:CreateGlow(parent)
-	glow:SetFrameLevel(frame:GetFrameLevel())
+	glow:SetFrameLevel(frame:GetFrameLevel() + ns.FRAME_LEVEL.GLOW)
 	ns:PlaceGlow(frame, glow, ns:GetElementSize(frame.unitKey, "threat"))
 
 	for _, piece in ipairs(glow.pieces) do
@@ -58,7 +58,7 @@ local function BuildParts(frame, parent, Register)
 
 	parts.glow = glow
 
-	local border = CreatePart(parent, frame:GetFrameLevel())
+	local border = CreatePart(parent, frame:GetFrameLevel() + ns.FRAME_LEVEL.BASE)
 	border:SetAllPoints(frame)
 	ns:CreateBorder(border)
 	border.shadeFixed = true

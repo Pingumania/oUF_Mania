@@ -29,9 +29,6 @@ local DARK_BACKGROUND = 0.3
 
 ns.SWING_BAR_KEYS = SWING_BAR_KEYS
 
-local PREDICTION_LEVEL = 1
-local ABSORB_LEVEL = 2
-local HEALTH_OVERLAY_LEVEL = 3
 local OVER_INDICATOR_WIDTH = 6
 local OVER_INDICATOR_ALPHA = 0.8
 local MAX_HEALTH_LOSS = 0.95
@@ -314,14 +311,14 @@ end
 
 local function CreateSwingBox(swingTimer)
 	local box = CreateFrame("Frame", nil, swingTimer)
-	box:SetFrameLevel(swingTimer:GetFrameLevel())
+	box:SetFrameLevel(swingTimer:GetFrameLevel() + ns.FRAME_LEVEL.BASE)
 	ns:CreateBorder(box)
 	return box
 end
 
 local function CreateSwingTimer(frame)
 	local swingTimer = CreateFrame("Frame", nil, frame)
-	swingTimer:SetFrameLevel(frame:GetFrameLevel())
+	swingTimer:SetFrameLevel(frame:GetFrameLevel() + ns.FRAME_LEVEL.BASE)
 	swingTimer:Hide()
 
 	swingTimer.box = CreateSwingBox(swingTimer)
@@ -333,7 +330,7 @@ local function CreateSwingTimer(frame)
 
 	for _, key in ipairs(SWING_BAR_KEYS) do
 		bar = CreateBar(swingTimer)
-		bar:SetFrameLevel(swingTimer:GetFrameLevel() + 1)
+		bar:SetFrameLevel(swingTimer:GetFrameLevel() + ns.FRAME_LEVEL.BAR)
 		bar:SetMinMaxValues(0, 1)
 		bar.box = CreateSwingBox(swingTimer)
 		bar.box:Hide()
@@ -442,7 +439,7 @@ end
 
 local function CreatePredictionBar(health, level)
 	local bar = CreateBar(health)
-	bar:SetFrameLevel(health:GetFrameLevel() + level)
+	bar:SetFrameLevel(health:GetParent():GetFrameLevel() + level)
 	bar:SetPoint("TOP", health, "TOP", 0, 0)
 	bar:SetPoint("BOTTOM", health, "BOTTOM", 0, 0)
 	return bar
@@ -829,9 +826,9 @@ local function PlaceCastbar(frame, placement, stackY)
 	shieldSize = PlaceCastbarIcon(frame, frame.castbarShieldHolder, "castbarShield", anchor, inset)
 
 	if ns:GetElementAnchor(unit, "castbarShield") == "CENTER" then
-		shieldLevel = (boxed and border or frame).borderOverlay:GetFrameLevel() + 1
+		shieldLevel = frame:GetFrameLevel() + ns.FRAME_LEVEL.OVERLAY
 	else
-		shieldLevel = castbar:GetFrameLevel()
+		shieldLevel = frame:GetFrameLevel() + ns.FRAME_LEVEL.BAR
 	end
 
 	frame.castbarShieldHolder:SetFrameLevel(shieldLevel)
@@ -1213,6 +1210,7 @@ local function Style(self, unit)
 	end
 
 	local power = CreateBar(self)
+	power:SetFrameLevel(self:GetFrameLevel() + ns.FRAME_LEVEL.BAR)
 	power.smoothing = SMOOTHING
 	power.frequentUpdates = unit == "player"
 	power.colorTapping = true
@@ -1224,11 +1222,13 @@ local function Style(self, unit)
 	self.Power = power
 
 	local healthBox = CreateBar(self)
+	healthBox:SetFrameLevel(self:GetFrameLevel() + ns.FRAME_LEVEL.BAR)
 	healthBox:SetReverseFill(true)
 	healthBox:SetMinMaxValues(0, 1)
 	self.healthBox = healthBox
 
 	local health = CreateBar(self)
+	health:SetFrameLevel(self:GetFrameLevel() + ns.FRAME_LEVEL.BAR)
 	health.smoothing = SMOOTHING
 	health.colorTapping = true
 	health.colorDisconnected = true
@@ -1243,22 +1243,22 @@ local function Style(self, unit)
 	self.Health = health
 	self.backgroundBars = { health, power }
 
-	local healingPlayer = CreatePredictionBar(health, PREDICTION_LEVEL)
+	local healingPlayer = CreatePredictionBar(health, ns.FRAME_LEVEL.BAR_FILL)
 	healingPlayer:SetPoint("LEFT", health:GetStatusBarTexture(), "RIGHT", 0, 0)
 
-	local healingOther = CreatePredictionBar(health, PREDICTION_LEVEL)
+	local healingOther = CreatePredictionBar(health, ns.FRAME_LEVEL.BAR_FILL)
 	healingOther:SetPoint("LEFT", healingPlayer:GetStatusBarTexture(), "RIGHT", 0, 0)
 
-	local damageAbsorb = CreatePredictionBar(health, ABSORB_LEVEL)
+	local damageAbsorb = CreatePredictionBar(health, ns.FRAME_LEVEL.BAR_ABSORB)
 	damageAbsorb:SetPoint("LEFT", healingOther:GetStatusBarTexture(), "RIGHT", 0, 0)
 
-	local healAbsorb = CreatePredictionBar(health, ABSORB_LEVEL)
+	local healAbsorb = CreatePredictionBar(health, ns.FRAME_LEVEL.BAR_ABSORB)
 	healAbsorb:SetReverseFill(true)
 	healAbsorb:SetPoint("RIGHT", health:GetStatusBarTexture(), "RIGHT", 0, 0)
 
 	local healthOverlay = CreateFrame("Frame", nil, self)
 	healthOverlay:SetAllPoints(health)
-	healthOverlay:SetFrameLevel(health:GetFrameLevel() + HEALTH_OVERLAY_LEVEL)
+	healthOverlay:SetFrameLevel(self:GetFrameLevel() + ns.FRAME_LEVEL.TEXT)
 	self.healthOverlay = healthOverlay
 
 	self.predictionRegions = {
@@ -1285,10 +1285,11 @@ local function Style(self, unit)
 	self.costPrediction = costPrediction
 	ApplyCostPrediction(self)
 
+	self.borderBackdrop = ns:GetLevelHolder(self, 0)
 	ns:CreateBorder(self)
 
 	local portraitHolder = CreateFrame("Frame", nil, self)
-	portraitHolder:SetFrameLevel(self:GetFrameLevel())
+	portraitHolder:SetFrameLevel(self:GetFrameLevel() + ns.FRAME_LEVEL.BASE)
 	portraitHolder:Hide()
 	ns:CreateBorder(portraitHolder)
 	self.portraitHolder = portraitHolder
@@ -1325,6 +1326,7 @@ local function Style(self, unit)
 
 	if ns:HasElement(self.unitKey, "castbar") then
 		local castbar = CreateBar(self)
+		castbar:SetFrameLevel(self:GetFrameLevel() + ns.FRAME_LEVEL.BAR)
 		castbar.customColor = CreateColor(1, 1, 1)
 		castbar.uninterruptibleColor = CreateColor(1, 1, 1)
 		castbar.backgroundKey = "castbar"
@@ -1332,7 +1334,7 @@ local function Style(self, unit)
 		castbar.PostCastInterruptible = CastbarPostCastStart
 
 		local border = CreateFrame("Frame", nil, self)
-		border:SetFrameLevel(self:GetFrameLevel())
+		border:SetFrameLevel(self:GetFrameLevel() + ns.FRAME_LEVEL.BASE)
 		ns:CreateBorder(border)
 		border:SetShown(castbar:IsShown())
 
@@ -1360,7 +1362,7 @@ local function Style(self, unit)
 		castbar.Spark = spark
 
 		local shieldHolder = CreateFrame("Frame", nil, castbar)
-		shieldHolder:SetFrameLevel(castbar:GetFrameLevel())
+		shieldHolder:SetFrameLevel(self:GetFrameLevel() + ns.FRAME_LEVEL.BAR)
 		self.castbarShieldHolder = shieldHolder
 
 		local shield = shieldHolder:CreateTexture(nil, "ARTWORK")
@@ -1368,7 +1370,7 @@ local function Style(self, unit)
 		castbar.Shield = shield
 
 		local iconBorder = CreateFrame("Frame", nil, castbar)
-		iconBorder:SetFrameLevel(castbar:GetFrameLevel() + 1)
+		iconBorder:SetFrameLevel(self:GetFrameLevel() + ns.FRAME_LEVEL.BAR_FILL)
 		ns:CreateBorder(iconBorder)
 		self.castbarIconBorder = iconBorder
 

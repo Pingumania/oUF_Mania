@@ -3,6 +3,18 @@ local oUF = ns.oUF
 
 local LSM = LibStub("LibSharedMedia-3.0")
 
+ns.FRAME_LEVEL = {
+	GLOW = 0,
+	BEHIND = 1,
+	BASE = 2,
+	BAR = 3,
+	BAR_FILL = 4,
+	BAR_ABSORB = 5,
+	TEXT = 6,
+	BORDER = 7,
+	OVERLAY = 8,
+}
+
 local TEXTURE_NAME = "Blizzard Unit Frame"
 
 LSM:Register("statusbar", TEXTURE_NAME, [[Interface\AddOns\oUF_Mania\Media\statusbar]])
@@ -166,7 +178,7 @@ ns.INDICATOR_SIZE = INDICATOR_SIZE
 local RESTING_SIZE = 20
 ns.RESTING_SIZE = RESTING_SIZE
 
-local OVERLAY_LEVEL = 5
+local OVERLAY_LEVEL = ns.FRAME_LEVEL.BORDER - ns.FRAME_LEVEL.BASE
 
 local PREDICTION_ALPHA = 0.55
 
