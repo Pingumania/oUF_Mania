@@ -1135,6 +1135,14 @@ local function BuildElementPage(body, unit, info)
 		end)
 	end
 
+	if ns:HasElementLayout(info.key) then
+		row = AddDropdownRow(body, row, "Style", ns:GetElementLayouts(info.key), function()
+			return ns:GetElementLayout(storageUnit, info.key)
+		end, function(value)
+			ns:SetElementLayout(storageUnit, info.key, value)
+		end)
+	end
+
 	if info.key == "pvp" then
 		row = AddDropdownRow(body, row, "Icon style", ns:GetPvPIconStyles(), function()
 			return ns:GetPvPIconStyle()

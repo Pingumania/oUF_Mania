@@ -294,9 +294,10 @@ ns.Defaults = {
 			level = OVERLAY_LEVEL,
 		},
 		pvp = {
-			anchor = { default = "BOTTOMLEFT" },
-			offset = { 0, -4 },
-			size = { default = 16, min = 16 },
+			anchor = { default = "TOPLEFT" },
+			offset = { 0, 0 },
+			size = { default = 12, min = 8 },
+			layout = "tab",
 			level = OVERLAY_LEVEL,
 		},
 		pvpclass = {

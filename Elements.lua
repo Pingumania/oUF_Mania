@@ -8,7 +8,7 @@ ns.ALL_KEY = "all"
 ns.ELEMENT_GROUPS = {
 	"elements", "offsets", "anchors", "widths", "sizes", "tags", "linked", "levels", "colors",
 	"alphas", "placements", "modes", "pixels", "positions", "fonts", "fontSizes", "outlines",
-	"shadows", "smoothTexts", "bgModes", "bgColors", "bgAlphas",
+	"shadows", "smoothTexts", "bgModes", "bgColors", "bgAlphas", "layouts",
 }
 
 ns.PLACEMENT_INSIDE = "inside"
@@ -269,6 +269,230 @@ function ns:GetPvPIcon(status)
 	return pvpAtlasExists[atlas] and atlas or nil
 end
 
+local LAYOUT_ICON = "icon"
+local LAYOUT_TAB = "tab"
+local LAYOUT_BOX = "box"
+local LAYOUT_MEDALLION = "medallion"
+local LAYOUT_GOLD_MEDALLION = "goldmedallion"
+
+local LAYOUTS = {
+	{ value = LAYOUT_ICON, label = "Icon" },
+	{ value = LAYOUT_TAB, label = "Tab" },
+	{ value = LAYOUT_BOX, label = "Square frame" },
+	{ value = LAYOUT_MEDALLION, label = "Medallion" },
+	{ value = LAYOUT_GOLD_MEDALLION, label = "Gold medallion" },
+}
+
+local MEDALLIONS = {
+	[LAYOUT_MEDALLION] = { atlas = "UI-HUD-UnitFrame-SmallCircle", scale = 39 / 27 },
+	[LAYOUT_GOLD_MEDALLION] = { atlas = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-IconRing", scale = 26 / 18 },
+}
+local CIRCLE_MASK = [[Interface\CharacterFrame\TempPortraitAlphaMask]]
+local TAB_OVERLAP = 8
+local DECOR_MIRRORED = { "Show", "Hide", "SetShown", "SetAlpha", "SetAlphaFromBoolean" }
+
+local OPPOSITE = { TOP = "BOTTOM", BOTTOM = "TOP", LEFT = "RIGHT", RIGHT = "LEFT" }
+local OUTWARD = { TOP = { 0, 1 }, BOTTOM = { 0, -1 }, LEFT = { -1, 0 }, RIGHT = { 1, 0 } }
+local ALIGN = { LEFT = 1, RIGHT = -1, [""] = 0 }
+
+local TAB_SIDES = {
+	TOPLEFT = { "TOP", "LEFT" }, TOP = { "TOP", "" }, TOPRIGHT = { "TOP", "RIGHT" },
+	LEFT = { "LEFT", "" }, CENTER = { "TOP", "" }, RIGHT = { "RIGHT", "" },
+	BOTTOMLEFT = { "BOTTOM", "LEFT" }, BOTTOM = { "BOTTOM", "" }, BOTTOMRIGHT = { "BOTTOM", "RIGHT" },
+}
+
+local PVP_COLORS = {
+	Alliance = PLAYER_FACTION_COLOR_ALLIANCE,
+	Horde = PLAYER_FACTION_COLOR_HORDE,
+	FFA = NORMAL_FONT_COLOR,
+}
+
+local function MirrorDecor(element, method)
+	hooksecurefunc(element, method, function(_, ...)
+		local decor = element.activeDecor
+
+		if decor then
+			decor[method](decor, ...)
+		end
+	end)
+end
+
+local function CreateBox(frame)
+	local box = CreateFrame("Frame", nil, frame)
+	ns:CreateBorder(box)
+	return box
+end
+
+local function CreateTab(frame)
+	local clip = CreateFrame("Frame", nil, frame)
+	clip:SetFrameLevel(frame:GetFrameLevel() + ns.FRAME_LEVEL.BEHIND)
+	clip:SetClipsChildren(true)
+
+	local tab = CreateFrame("Frame", nil, clip)
+	tab:SetFrameLevel(clip:GetFrameLevel())
+	ns:CreateBorder(tab)
+	clip.tab = tab
+
+	return clip
+end
+
+local function CreateMedallion(frame, layout)
+	local medallion = CreateFrame("Frame", nil, frame)
+	local disc = medallion:CreateTexture(nil, "BACKGROUND")
+	disc:SetAtlas(MEDALLIONS[layout].atlas)
+	disc:SetAllPoints()
+	medallion.scale = MEDALLIONS[layout].scale
+
+	local mask = medallion:CreateMaskTexture()
+	mask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	medallion.mask = mask
+
+	return medallion
+end
+
+local DECOR_CREATORS = {
+	[LAYOUT_TAB] = CreateTab,
+	[LAYOUT_BOX] = CreateBox,
+	[LAYOUT_MEDALLION] = CreateMedallion,
+	[LAYOUT_GOLD_MEDALLION] = CreateMedallion,
+}
+
+local function GetDecor(frame, element, layout)
+	local decors = element.decors
+
+	if not decors then
+		decors = {}
+		element.decors = decors
+
+		for _, method in ipairs(DECOR_MIRRORED) do
+			MirrorDecor(element, method)
+		end
+	end
+
+	if not decors[layout] then
+		decors[layout] = DECOR_CREATORS[layout](frame, layout)
+		decors[layout]:Hide()
+	end
+
+	return decors[layout]
+end
+
+local function ApplyDecorColor(element)
+	local color = element.decorColor
+	local decors = element.decors
+	local r, g, b = 1, 1, 1
+
+	if not decors then
+		return
+	end
+
+	if color then
+		r, g, b = color:GetRGB()
+	end
+
+	if decors[LAYOUT_TAB] then
+		ns:SetBorderColor(decors[LAYOUT_TAB].tab, r, g, b)
+	end
+end
+
+local function PlaceBox(target, box, element, point, x, y, size)
+	box:SetFrameLevel(element:GetParent():GetFrameLevel())
+	box:ClearAllPoints()
+	ns:SetPoint(box, point, target, point, x, y)
+	ns:SetSize(box, size + 2 * ns.BAR_INSET, size + 2 * ns.BAR_INSET)
+	ns:SetBorderPanelSize(box, size)
+	element:SetParent(box)
+	element:ClearAllPoints()
+	ns:SetPoint(element, "CENTER", box, "CENTER", 0, 0)
+end
+
+local function PlaceMedallion(target, medallion, element, point, x, y, size)
+	local diameter = size + 2 * math.ceil(size * (medallion.scale - 1) / 2)
+
+	medallion:SetFrameLevel(element:GetParent():GetFrameLevel() + 1)
+	medallion:ClearAllPoints()
+	ns:SetPoint(medallion, "CENTER", target, point, x, y)
+	ns:SetSize(medallion, diameter, diameter)
+	element:SetParent(medallion)
+	element:ClearAllPoints()
+	ns:SetPoint(element, "CENTER", medallion, "CENTER", 0, 0)
+
+	if element.AddMaskTexture then
+		medallion.mask:SetAllPoints(element)
+		element:AddMaskTexture(medallion.mask)
+		element.decorMask = medallion.mask
+	end
+end
+
+local function PlaceTab(target, clip, element, point, x, y, size)
+	local tab = clip.tab
+	local side, align = unpack(TAB_SIDES[point] or TAB_SIDES.TOP)
+	local outX, outY = unpack(OUTWARD[side])
+	local sink = ns.BORDER_SHADOW
+	local pad = ns.BAR_INSET
+	local length = size + 2 * pad
+	local thickness = sink + pad + size
+
+	clip:ClearAllPoints()
+	tab:ClearAllPoints()
+
+	if outX == 0 then
+		ns:SetSize(clip, length, thickness)
+		ns:SetPoint(clip, OPPOSITE[side] .. align, target, side .. align, ALIGN[align] * ns.BORDER_GAP + x, -outY * sink + y)
+		ns:SetPoint(tab, side .. "LEFT", clip, side .. "LEFT", 0, 0)
+		ns:SetPoint(tab, side .. "RIGHT", clip, side .. "RIGHT", 0, 0)
+		ns:SetHeight(tab, thickness + TAB_OVERLAP)
+	else
+		ns:SetSize(clip, thickness, length)
+		ns:SetPoint(clip, OPPOSITE[side], target, side, -outX * sink + x, y)
+		ns:SetPoint(tab, "TOP" .. side, clip, "TOP" .. side, 0, 0)
+		ns:SetPoint(tab, "BOTTOM" .. side, clip, "BOTTOM" .. side, 0, 0)
+		ns:SetWidth(tab, thickness + TAB_OVERLAP)
+	end
+
+	ns:SetBorderPanelSize(tab, size)
+	element:SetParent(tab)
+	element:ClearAllPoints()
+	ns:SetPoint(element, side, clip, side, -outX * pad, -outY * pad)
+end
+
+local DECOR_PLACERS = {
+	[LAYOUT_TAB] = PlaceTab,
+	[LAYOUT_BOX] = PlaceBox,
+	[LAYOUT_MEDALLION] = PlaceMedallion,
+	[LAYOUT_GOLD_MEDALLION] = PlaceMedallion,
+}
+
+local function PlaceDecor(frame, target, info, unit)
+	local element = frame.elements[info.key]
+	local layout = ns:GetElementLayout(unit, info.key)
+	local decor, x, y
+
+	for _, other in next, element.decors or EMPTY do
+		other:Hide()
+	end
+
+	if element.decorMask then
+		element:RemoveMaskTexture(element.decorMask)
+		element.decorMask = nil
+	end
+
+	if layout ~= LAYOUT_ICON then
+		decor = GetDecor(frame, element, layout)
+		element.decorColor = element.decorColor or info.tabColor
+		x, y = ns:GetElementOffset(unit, info.key)
+		DECOR_PLACERS[layout](target, decor, element, ns:GetElementAnchor(unit, info.key), x, y, ns:GetElementSize(unit, info.key))
+		ApplyDecorColor(element)
+		decor:SetShown(element:IsShown())
+	end
+
+	element.activeDecor = decor
+
+	if decor and frame.__unit and frame:IsElementEnabled(info.element) then
+		element:ForceUpdate()
+	end
+end
+
 local function PvPPostUpdate(element, unit, status)
 	local size = ns:GetElementSize(element.__owner.unitKey, "pvp")
 	local ffa, faction
@@ -288,6 +512,8 @@ local function PvPPostUpdate(element, unit, status)
 
 	if atlas then
 		ns:SetIcon(element, atlas)
+		element.decorColor = PVP_COLORS[status]
+		ApplyDecorColor(element)
 	end
 
 	ns:SetSize(element, size, size)
@@ -454,32 +680,40 @@ end
 
 local INDICATORS = {
 	{ key = "leader", element = "LeaderIndicator",
-		atlas = "UI-HUD-UnitFrame-Player-Group-LeaderIcon", postUpdate = HideOutsideGroup, groupOnly = true },
+		atlas = "UI-HUD-UnitFrame-Player-Group-LeaderIcon", postUpdate = HideOutsideGroup, groupOnly = true,
+		tabColor = CreateColor(1, 0.82, 0) },
 	{ key = "assistant", element = "AssistantIndicator",
-		texture = [[Interface\GroupFrame\UI-Group-AssistantIcon]], postUpdate = HideOutsideGroup, groupOnly = true },
+		texture = [[Interface\GroupFrame\UI-Group-AssistantIcon]], postUpdate = HideOutsideGroup, groupOnly = true,
+		tabColor = CreateColor(0.75, 0.75, 0.75) },
 	{ key = "raidrole", element = "RaidRoleIndicator",
 		postUpdate = HideOutsideGroup, previewVariants = GetRaidRolePreviewVariants, groupOnly = true },
 	{ key = "raidtarget", element = "RaidTargetIndicator",
 		marker = 1 },
 	{ key = "combat", element = "CombatIndicator",
-		atlas = "UI-HUD-UnitFrame-Player-CombatIcon" },
+		atlas = "UI-HUD-UnitFrame-Player-CombatIcon", tabColor = CreateColor(1, 0.23, 0.19) },
 	{ key = "phase", element = "PhaseIndicator",
-		atlas = "RaidFrame-Icon-Phasing" },
+		atlas = "RaidFrame-Icon-Phasing", tabColor = CreateColor(0.73, 0.55, 1) },
 	{ key = "grouprole", element = "GroupRoleIndicator",
 		postUpdate = RoleIndicatorPostUpdate, previewVariants = GetRolePreviewVariants, groupOnly = true },
 	{ key = "quest", element = "QuestIndicator",
-		postUpdate = QuestPostUpdate },
+		postUpdate = QuestPostUpdate, tabColor = CreateColor(1, 0.82, 0) },
 	{ key = "pvp", element = "PvPIndicator",
-		postUpdate = PvPPostUpdate, previewVariants = GetPvPPreviewVariants },
+		postUpdate = PvPPostUpdate, previewVariants = GetPvPPreviewVariants, tabColor = PVP_COLORS.Alliance },
 	{ key = "pvpclass", element = "PvPClassificationIndicator",
 		atlas = "nameplates-icon-flag-alliance" },
 	{ key = "readycheck", element = "ReadyCheckIndicator",
 		atlas = "UI-LFG-ReadyMark-Raid", gateUnit = "party" },
 	{ key = "resurrect", element = "ResurrectIndicator",
-		atlas = "RaidFrame-Icon-Rez" },
+		atlas = "RaidFrame-Icon-Rez", tabColor = CreateColor(0.3, 0.85, 0.4) },
 	{ key = "summon", element = "SummonIndicator",
-		atlas = "RaidFrame-Icon-SummonPending" },
+		atlas = "RaidFrame-Icon-SummonPending", tabColor = CreateColor(0.6, 0.4, 1) },
 }
+
+local INDICATOR_INFO = {}
+
+for _, info in ipairs(INDICATORS) do
+	INDICATOR_INFO[info.key] = info
+end
 
 local PRIORITY_SECTION = "prioritygroups"
 local PRIORITY_PREFIX = "priorityGroup"
@@ -970,6 +1204,32 @@ end
 
 function ns:SetElementPlacement(unit, element, placement)
 	StoreGeometry(unit, "placements", element, placement)
+end
+
+function ns:HasElementLayout(element)
+	return INDICATOR_INFO[element] ~= nil
+end
+
+function ns:GetElementLayouts(element)
+	return LAYOUTS
+end
+
+function ns:GetElementLayout(unit, element)
+	local stored = ReadElement(unit, "layouts", element)
+	local info = ns.Defaults.elements[element]
+	local fallback = info and info.layout or LAYOUT_ICON
+
+	for _, layout in ipairs(ns:GetElementLayouts(element)) do
+		if layout.value == stored then
+			return stored
+		end
+	end
+
+	return fallback
+end
+
+function ns:SetElementLayout(unit, element, layout)
+	StoreGeometry(unit, "layouts", element, layout)
 end
 
 function ns:HasElementWidth(element)
@@ -1990,6 +2250,7 @@ function ns:PlaceElements(frame)
 
 	for _, info in ipairs(INDICATORS) do
 		PlaceIcon(frame, elements[info.key], unit, info.key)
+		PlaceDecor(frame, frame, info, unit)
 	end
 
 	local reach = ns:GetElementSize(unit, "threat")
