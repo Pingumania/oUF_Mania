@@ -912,7 +912,7 @@ local function PlaceSwingTimer(frame, placement, stackY)
 	local separate = frame.swingSeparate
 	local gap = ns:GetElementSize(unit, SWING_GAP_KEY) - ns.BAR_INSET
 	local count = 0
-	local x, y, previous, bar, box
+	local x, y, previous, bar, box, above
 
 	swingTimer:ClearAllPoints()
 
@@ -922,8 +922,9 @@ local function PlaceSwingTimer(frame, placement, stackY)
 		ns:SetWidth(swingTimer, ns:GetElementSize(unit, SWING_TIMER_KEY .. "Width"))
 	elseif placement == ns.PLACEMENT_ABOVE then
 		x, y = ns:GetElementOffset(unit, SWING_TIMER_KEY)
-		ns:SetPoint(swingTimer, "BOTTOMLEFT", frame, "TOPLEFT", x, ns.BORDER_GAP + y)
-		ns:SetPoint(swingTimer, "BOTTOMRIGHT", frame, "TOPRIGHT", x, ns.BORDER_GAP + y)
+		above = frame.headerBar:IsShown() and frame.headerBar or frame
+		ns:SetPoint(swingTimer, "BOTTOMLEFT", above, "TOPLEFT", x, ns.BORDER_GAP + y)
+		ns:SetPoint(swingTimer, "BOTTOMRIGHT", above, "TOPRIGHT", x, ns.BORDER_GAP + y)
 	else
 		x, y = ns:GetElementOffset(unit, SWING_TIMER_KEY)
 		ns:SetPoint(swingTimer, "TOPLEFT", frame, "BOTTOMLEFT", x, stackY + y)
@@ -1152,6 +1153,20 @@ local function PlacePortrait(frame, frameHeight)
 	ns:SetBorderPanelSize(holder, size - 2 * ns.BAR_INSET)
 end
 
+local function PlaceHeader(frame)
+	local unit = frame.unitKey
+	local header = frame.headerBar
+	local size = ns:GetElementSize(unit, "header")
+	local x, y = ns:GetElementOffset(unit, "header")
+
+	header:SetShown(ns:IsElementShown(unit, "header"))
+	header:ClearAllPoints()
+	ns:SetPoint(header, "BOTTOMLEFT", frame, "TOPLEFT", x, ns.BORDER_GAP + y)
+	ns:SetPoint(header, "BOTTOMRIGHT", frame, "TOPRIGHT", x, ns.BORDER_GAP + y)
+	ns:SetHeight(header, size + 2 * ns.BAR_INSET)
+	ns:SetBorderPanelSize(header, size)
+end
+
 local function LayoutFrame(frame)
 	local width, height = ns:GetUnitSizes(frame.unitKey)
 
@@ -1166,6 +1181,7 @@ local function LayoutFrame(frame)
 		end
 	end
 
+	PlaceHeader(frame)
 	ApplyBarStack(frame)
 	ns:ApplyHealthWidth(frame, width - 2 * ns.BAR_INSET)
 	ns:PlaceElements(frame)
@@ -1329,6 +1345,12 @@ local function Style(self, unit)
 	portraitHolder:Hide()
 	ns:CreateBorder(portraitHolder)
 	self.portraitHolder = portraitHolder
+
+	local headerBar = CreateFrame("Frame", nil, self)
+	headerBar:SetFrameLevel(self:GetFrameLevel() + ns.FRAME_LEVEL.BASE)
+	headerBar:Hide()
+	ns:CreateBorder(headerBar)
+	self.headerBar = headerBar
 
 	self.elements = {}
 

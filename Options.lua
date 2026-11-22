@@ -131,6 +131,7 @@ local ELEMENTS = {
 	{ key = "quest", label = "Quest icon" },
 	{ key = "pvp", label = "PvP icon" },
 	{ key = "pvpclass", label = "PvP classification" },
+	{ key = "header", label = "Header bar", sizeLabel = "Height" },
 	{
 		key = "threat",
 		label = "Threat glow",
@@ -856,6 +857,14 @@ local function BuildElementPage(body, unit, info)
 			return ns:GetElementAnchor(storageUnit, info.key)
 		end, function(point)
 			ns:SetElementAnchor(storageUnit, info.key, point)
+		end)
+	end
+
+	if ns:HasElementAttach(info.key) then
+		row = AddDropdownRow(body, row, "Attach to", ns:GetElementAttachments(), function()
+			return ns:GetElementAttach(storageUnit, info.key)
+		end, function(value)
+			ns:SetElementAttach(storageUnit, info.key, value)
 		end)
 	end
 

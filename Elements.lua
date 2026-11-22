@@ -8,7 +8,7 @@ ns.ALL_KEY = "all"
 ns.ELEMENT_GROUPS = {
 	"elements", "offsets", "anchors", "widths", "sizes", "tags", "linked", "levels", "colors",
 	"alphas", "placements", "modes", "pixels", "positions", "fonts", "fontSizes", "outlines",
-	"shadows", "smoothTexts", "bgModes", "bgColors", "bgAlphas", "layouts",
+	"shadows", "smoothTexts", "bgModes", "bgColors", "bgAlphas", "layouts", "attachments",
 }
 
 ns.PLACEMENT_INSIDE = "inside"
@@ -1232,6 +1232,48 @@ function ns:SetElementLayout(unit, element, layout)
 	StoreGeometry(unit, "layouts", element, layout)
 end
 
+local ATTACH_FRAME = "frame"
+local ATTACH_HEADER = "header"
+
+local ATTACHMENTS = {
+	{ value = ATTACH_FRAME, label = "Frame" },
+	{ value = ATTACH_HEADER, label = "Header bar" },
+}
+
+function ns:HasElementAttach(element)
+	if INDICATOR_INFO[element] then
+		return true
+	end
+
+	for _, key in ipairs(ns.TEXT_ELEMENTS) do
+		if key == element then
+			return true
+		end
+	end
+
+	return false
+end
+
+function ns:GetElementAttachments()
+	return ATTACHMENTS
+end
+
+function ns:GetElementAttach(unit, element)
+	return ReadElement(unit, "attachments", element) == ATTACH_HEADER and ATTACH_HEADER or ATTACH_FRAME
+end
+
+function ns:SetElementAttach(unit, element, value)
+	StoreGeometry(unit, "attachments", element, value ~= ATTACH_FRAME and value or nil)
+end
+
+local function AttachTarget(frame, unit, element, default)
+	if frame.headerBar:IsShown() and ns:GetElementAttach(unit, element) == ATTACH_HEADER then
+		return frame.headerBar
+	end
+
+	return default
+end
+
 function ns:HasElementWidth(element)
 	local info = ns.Defaults.elements[element]
 	return not not (info and info.tag)
@@ -2146,6 +2188,10 @@ function ns:ApplyElements(frame)
 		end
 	end
 
+	if frame.headerBar:IsShown() ~= ns:IsElementShown(unit, "header") then
+		ns:DeferMethod(ns, "UpdatePixelGeometry", unit)
+	end
+
 	ns:ApplyPriorityGroups(frame)
 	ns:ApplyAuras(frame)
 	ns:ApplyDispel(frame)
@@ -2193,7 +2239,7 @@ local function PlaceIcon(frame, region, unit, element)
 
 	ApplyLevel(frame, region, unit, element)
 	region:ClearAllPoints()
-	ns:SetPoint(region, point, frame, point, x, y)
+	ns:SetPoint(region, point, AttachTarget(frame, unit, element, frame), point, x, y)
 	ns:SetSize(region, size, size)
 
 	return size
@@ -2216,7 +2262,7 @@ local function PlaceText(frame, text, unit, element)
 
 	text:ClearAllPoints()
 	text:SetJustifyH(point)
-	ns:SetPoint(text, point, frame.healthBox, point, TextInset(point) + x, y)
+	ns:SetPoint(text, point, AttachTarget(frame, unit, element, frame.healthBox), point, TextInset(point) + x, y)
 
 	if width > 0 then
 		ns:SetWidth(text, width)
@@ -2250,7 +2296,7 @@ function ns:PlaceElements(frame)
 
 	for _, info in ipairs(INDICATORS) do
 		PlaceIcon(frame, elements[info.key], unit, info.key)
-		PlaceDecor(frame, frame, info, unit)
+		PlaceDecor(frame, AttachTarget(frame, unit, info.key, frame), info, unit)
 	end
 
 	local reach = ns:GetElementSize(unit, "threat")

@@ -300,6 +300,11 @@ ns.Defaults = {
 			layout = "tab",
 			level = OVERLAY_LEVEL,
 		},
+		header = {
+			hidden = { default = true },
+			offset = { 0, 0 },
+			size = { default = 16, min = 8 },
+		},
 		pvpclass = {
 			anchor = { default = "BOTTOMRIGHT" },
 			offset = { 0, -4 },
