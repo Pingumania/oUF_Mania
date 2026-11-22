@@ -305,6 +305,12 @@ ns.Defaults = {
 			offset = { 0, 0 },
 			size = { default = 16, min = 8 },
 		},
+		group = {
+			hidden = { default = true },
+			anchor = { default = "TOPRIGHT" },
+			offset = { 0, 0 },
+			size = { default = 11, min = 8 },
+		},
 		pvpclass = {
 			anchor = { default = "BOTTOMRIGHT" },
 			offset = { 0, -4 },
@@ -429,6 +435,7 @@ ns.PREVIEWABLE = {
 	quest = true,
 	pvp = true,
 	pvpclass = true,
+	group = true,
 	readycheck = true,
 	resurrect = true,
 	summon = true,

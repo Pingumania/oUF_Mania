@@ -1362,6 +1362,7 @@ local function Style(self, unit)
 	end
 
 	ns:CreateIndicators(self)
+	ns:CreateGroupTab(self)
 
 	if unit == "player" then
 		local resting = ns:CreateRestingIndicator(self)

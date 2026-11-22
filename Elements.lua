@@ -1241,7 +1241,7 @@ local ATTACHMENTS = {
 }
 
 function ns:HasElementAttach(element)
-	if INDICATOR_INFO[element] then
+	if INDICATOR_INFO[element] or element == "group" then
 		return true
 	end
 
@@ -1272,6 +1272,59 @@ local function AttachTarget(frame, unit, element, default)
 	end
 
 	return default
+end
+
+local GROUP_TAG = "[group]"
+local GROUP_PREVIEW = "3"
+
+function ns:CreateGroupTab(frame)
+	local clip = CreateTab(frame)
+	local text = clip.tab:CreateFontString(nil, "OVERLAY")
+
+	clip:Hide()
+	hooksecurefunc(text, "SetText", function(_, value)
+		clip:SetShown(value ~= nil and value ~= "")
+	end)
+
+	clip.text = text
+	frame.groupTab = clip
+end
+
+local function ApplyGroupTab(frame)
+	local clip = frame.groupTab
+	local unit = frame.unitKey
+	local preview = ns:ShouldPreview(unit, "group")
+	local tagged = not preview and ns:IsElementShown(unit, "group")
+
+	if tagged ~= clip.tagged then
+		if tagged then
+			frame:Tag(clip.text, GROUP_TAG)
+		else
+			frame:Untag(clip.text)
+		end
+
+		clip.tagged = tagged
+	end
+
+	if tagged then
+		if frame.__unit then
+			clip.text:UpdateTag()
+		end
+	else
+		clip.text:SetText(preview and GROUP_PREVIEW or nil)
+	end
+end
+
+local function PlaceGroupTab(frame, unit)
+	local clip = frame.groupTab
+	local name = frame.elements.name
+	local size = ns:GetElementSize(unit, "group")
+	local font, _, flags = name:GetFont()
+	local x, y = ns:GetElementOffset(unit, "group")
+
+	clip.text:SetFont(font, size, flags)
+	clip.text:SetShadowOffset(name:GetShadowOffset())
+	PlaceTab(AttachTarget(frame, unit, "group", frame), clip, clip.text, ns:GetElementAnchor(unit, "group"), x, y, size)
 end
 
 function ns:HasElementWidth(element)
@@ -2188,6 +2241,8 @@ function ns:ApplyElements(frame)
 		end
 	end
 
+	ApplyGroupTab(frame)
+
 	if frame.headerBar:IsShown() ~= ns:IsElementShown(unit, "header") then
 		ns:DeferMethod(ns, "UpdatePixelGeometry", unit)
 	end
@@ -2298,6 +2353,9 @@ function ns:PlaceElements(frame)
 		PlaceIcon(frame, elements[info.key], unit, info.key)
 		PlaceDecor(frame, AttachTarget(frame, unit, info.key, frame), info, unit)
 	end
+
+	PlaceGroupTab(frame, unit)
+
 
 	local reach = ns:GetElementSize(unit, "threat")
 	ns:PlaceGlow(frame, elements.threat, reach)

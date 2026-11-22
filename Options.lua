@@ -131,6 +131,7 @@ local ELEMENTS = {
 	{ key = "quest", label = "Quest icon" },
 	{ key = "pvp", label = "PvP icon" },
 	{ key = "pvpclass", label = "PvP classification" },
+	{ key = "group", label = "Raid group tab" },
 	{ key = "header", label = "Header bar", sizeLabel = "Height" },
 	{
 		key = "threat",
