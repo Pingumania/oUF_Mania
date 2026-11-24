@@ -157,6 +157,10 @@ oUF:RegisterInitCallback(function(frame)
 	ns:OnFrameInitialized(frame)
 end)
 
+local function DeferPixelGeometry()
+	ns:DeferMethod(ns, "UpdatePixelGeometry")
+end
+
 function ns:OnLogin()
 	LSM.RegisterCallback(ns, "LibSharedMedia_Registered", function(_, mediaType)
 		if mediaType == "font" or mediaType == "statusbar" then
@@ -164,8 +168,8 @@ function ns:OnLogin()
 		end
 	end)
 
-	ns:RegisterEvent("UI_SCALE_CHANGED", ns.UpdatePixelGeometry)
-	ns:RegisterEvent("DISPLAY_SIZE_CHANGED", ns.UpdatePixelGeometry)
+	ns:RegisterEvent("UI_SCALE_CHANGED", DeferPixelGeometry)
+	ns:RegisterEvent("DISPLAY_SIZE_CHANGED", DeferPixelGeometry)
 	ns:RegisterEvent("PLAYER_ROLES_ASSIGNED", ns.UpdatePower)
 	ns:RegisterEvent("GROUP_ROSTER_UPDATE", ns.UpdatePower)
 	ns:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED", ns.UpdatePower)
