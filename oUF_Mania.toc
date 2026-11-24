@@ -10,6 +10,7 @@
 ## SavedVariables: oUF_ManiaDB
 
 Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
 Libs\LibSharedMedia-3.0\LibSharedMedia-3.0.lua
 Libs\oUF\oUF.xml
 Libs\oUF_SwingTimer\oUF_SwingTimer.lua
