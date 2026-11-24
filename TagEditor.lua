@@ -45,10 +45,8 @@ local function Icon(atlas)
 	return ns:CreateIconMarkup(atlas, SAMPLE_ICON_SIZE)
 end
 
-local RAID_MARKER_SAMPLE = ("|T%s:%d:%d:0:0:128:128:0:32:0:32|t"):format(
-	RAID_MARKER_SHEET, SAMPLE_ICON_SIZE, SAMPLE_ICON_SIZE)
-local RESTING_SAMPLE = ("|T%s:%d:%d:0:0:64:64:0:32:0:27|t"):format(
-	RESTING_SHEET, SAMPLE_ICON_SIZE, SAMPLE_ICON_SIZE)
+local RAID_MARKER_SAMPLE = ("|T%s:%d:%d:0:0:128:128:0:32:0:32|t"):format(RAID_MARKER_SHEET, SAMPLE_ICON_SIZE, SAMPLE_ICON_SIZE)
+local RESTING_SAMPLE = ("|T%s:%d:%d:0:0:64:64:0:32:0:27|t"):format(RESTING_SHEET, SAMPLE_ICON_SIZE, SAMPLE_ICON_SIZE)
 
 local MANIA_TAGS = {
 	{ tag = "[mania:leader]", text = "Group leader crown",
@@ -372,8 +370,7 @@ local function BuildWindow()
 	scroll = CreateFrame("ScrollFrame", nil, frame)
 	scroll:SetPoint("TOP", listToggle, "BOTTOM", 0, -LIST_GAP)
 	scroll:SetPoint("LEFT", frame, "LEFT", INNER_X, 0)
-	scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT",
-		-(INNER_RIGHT + SCROLL_BAR_INSET), INNER_BOTTOM)
+	scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -(INNER_RIGHT + SCROLL_BAR_INSET), INNER_BOTTOM)
 	scroll:EnableMouseWheel(true)
 	scroll:Hide()
 

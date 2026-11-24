@@ -136,8 +136,7 @@ local castPreviews = {}
 
 local function RunPreviewCast(castbar)
 	castbar.previewDuration:SetTimeFromStart(GetTime(), CASTBAR_PREVIEW_DURATION)
-	castbar:SetTimerDuration(castbar.previewDuration, Enum.StatusBarInterpolation.Immediate,
-		Enum.StatusBarTimerDirection.ElapsedTime)
+	castbar:SetTimerDuration(castbar.previewDuration, Enum.StatusBarInterpolation.Immediate, Enum.StatusBarTimerDirection.ElapsedTime)
 
 	if castbar.Time.binding then
 		castbar.Time.binding:SetDuration(castbar.previewDuration)
@@ -222,8 +221,7 @@ local function RunPreviewSwing(swingTimer)
 	for _, key in ipairs(ns.SWING_BAR_KEYS) do
 		bar = swingTimer[key]
 		bar.previewDuration:SetTimeFromStart(GetTime(), SWING_PREVIEW_DURATION)
-		bar:SetTimerDuration(bar.previewDuration, Enum.StatusBarInterpolation.Immediate,
-			Enum.StatusBarTimerDirection.ElapsedTime)
+		bar:SetTimerDuration(bar.previewDuration, Enum.StatusBarInterpolation.Immediate, Enum.StatusBarTimerDirection.ElapsedTime)
 
 		if bar.Time then
 			bar.Time.binding:SetEnabled(true)

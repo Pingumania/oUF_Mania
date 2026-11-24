@@ -433,11 +433,9 @@ local function ConfigureButton(container, button)
 	button:SetSize(size, size)
 	ns:SetBorderPanelSize(button.Frame, iconSize)
 	ns:SetAuraTextFont(button.Count, frame.unitKey)
-	ns:SetAuraTextFont(button.Time, frame.unitKey,
-		ns:IsElementShown(frame.unitKey, DURATION_SCALE_KEY) and Value(group, "size") / GROUP_DEFAULTS.size or nil)
+	ns:SetAuraTextFont(button.Time, frame.unitKey, ns:IsElementShown(frame.unitKey, DURATION_SCALE_KEY) and Value(group, "size") / GROUP_DEFAULTS.size or nil)
 	button:EnableMouse(Value(group, "tooltip"))
-	button:SetCancelAuraButtons(Value(group, "cancel") and frame.unitKey == "player" and CANCEL_BUTTONS
-		or nil)
+	button:SetCancelAuraButtons(Value(group, "cancel") and frame.unitKey == "player" and CANCEL_BUTTONS or nil)
 
 	local countdown = Value(group, "cooldown") and Value(group, "duration") and Value(group, "countdown")
 
@@ -690,8 +688,7 @@ local function ConfigureLayout(container)
 	local spacing = Spacing(container.frame, group, "spacing")
 	local perRow = Value(group, "perRow")
 
-	container:SetFlowLayoutAxis(Value(group, "vertical") and AnchorUtil.FlowLayoutAxis.Vertical
-		or AnchorUtil.FlowLayoutAxis.Horizontal)
+	container:SetFlowLayoutAxis(Value(group, "vertical") and AnchorUtil.FlowLayoutAxis.Vertical or AnchorUtil.FlowLayoutAxis.Horizontal)
 	container:SetFlowLayoutAnchorPoint(vertical .. horizontal)
 	container:SetFlowLayoutGrowthDirection(
 		horizontal == "RIGHT" and AnchorUtil.FlowDirection.Left or AnchorUtil.FlowDirection.Right,
@@ -822,8 +819,7 @@ local function PlaceAuras(frame, groups)
 			elseif frame.unitKey == "player" and Value(group, "detached") then
 				ns:SetPoint(container, FLIPPED[Value(group, "point")], UIParent, "CENTER", Value(group, "posX"), Value(group, "posY"))
 			else
-				PlaceContainer(frame, container, group,
-					parent and parent:IsShown() and parent or frame)
+				PlaceContainer(frame, container, group, parent and parent:IsShown() and parent or frame)
 			end
 		end
 	end

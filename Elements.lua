@@ -203,12 +203,21 @@ function ns:CreateIconMarkup(atlas, size)
 	local info = ICON_FILES[atlas]
 
 	if GAME_ICONS[atlas] then
-		return ("|T%s:%d:%d:0:0:%d:%d:%d:%d:%d:%d|t"):format(atlas, size, size, GAME_ICON_CANVAS, GAME_ICON_CANVAS, GAME_ICON_INSET, GAME_ICON_CANVAS - GAME_ICON_INSET, GAME_ICON_INSET, GAME_ICON_CANVAS - GAME_ICON_INSET)
+		return ("|T%s:%d:%d:0:0:%d:%d:%d:%d:%d:%d|t"):format(
+			atlas,
+			size,
+			size,
+			GAME_ICON_CANVAS,
+			GAME_ICON_CANVAS,
+			GAME_ICON_INSET,
+			GAME_ICON_CANVAS - GAME_ICON_INSET,
+			GAME_ICON_INSET,
+			GAME_ICON_CANVAS - GAME_ICON_INSET
+		)
 	end
 
 	if info then
-		return ("|T%s:%d:%d:0:0:%d:%d:0:%d:0:%d|t"):format(info.markupFile, size, size,
-			info.markupCanvas, info.markupCanvas, info.markupSize, info.markupSize)
+		return ("|T%s:%d:%d:0:0:%d:%d:0:%d:0:%d|t"):format(info.markupFile, size, size, info.markupCanvas, info.markupCanvas, info.markupSize, info.markupSize)
 	end
 
 	return CreateAtlasMarkup(atlas, size, size)
@@ -533,9 +542,10 @@ local PVP_PREVIEW_ORDER = { "Alliance", "Horde", "FFA" }
 
 local function GetPvPPreviewVariants()
 	local variants = {}
+	local atlas
 
 	for _, status in ipairs(PVP_PREVIEW_ORDER) do
-		local atlas = ns:GetPvPIcon(status)
+		atlas = ns:GetPvPIcon(status)
 
 		if atlas then
 			variants[#variants + 1] = atlas
@@ -637,9 +647,10 @@ local ROLE_PREVIEW_ORDER = { "TANK", "HEALER", "DAMAGER" }
 
 local function GetRolePreviewVariants()
 	local variants = {}
+	local atlas
 
 	for _, role in ipairs(ROLE_PREVIEW_ORDER) do
-		local atlas = ns:GetRoleIcon(role)
+		atlas = ns:GetRoleIcon(role)
 
 		if atlas then
 			variants[#variants + 1] = atlas
@@ -2206,8 +2217,7 @@ function ns:ApplyElements(frame)
 			ns:ShowIndicatorPreview(frame, info)
 		else
 			ns:ClearIndicatorPreview(elements[info.key])
-			ns:SetOUFElement(frame, info.element,
-				ns:HasElement(unit, info.key) and ns:IsElementShown(unit, info.key), info.gateUnit)
+			ns:SetOUFElement(frame, info.element, ns:HasElement(unit, info.key) and ns:IsElementShown(unit, info.key), info.gateUnit)
 		end
 	end
 
@@ -2345,8 +2355,7 @@ function ns:PlaceElements(frame)
 
 	if elements.resting then
 		local size = PlaceIcon(frame, elements.resting, unit, "resting")
-		ns:SetSize(elements.resting.Texture, size * RESTING_TEXTURE_RATIO,
-			size * RESTING_TEXTURE_RATIO)
+		ns:SetSize(elements.resting.Texture, size * RESTING_TEXTURE_RATIO, size * RESTING_TEXTURE_RATIO)
 	end
 
 	for _, info in ipairs(INDICATORS) do

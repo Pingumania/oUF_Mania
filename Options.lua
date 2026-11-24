@@ -663,9 +663,7 @@ local function AddLinkRow(body, previous, element, units)
 			x, line = 0, line + 1
 		end
 
-		ns:SetPoint(toggle, "TOPLEFT", row, "TOPLEFT",
-			LINK_PADDING + x + toggleWidth - toggle:GetWidth(),
-			-(top + line * LINK_LINE_HEIGHT))
+		ns:SetPoint(toggle, "TOPLEFT", row, "TOPLEFT", LINK_PADDING + x + toggleWidth - toggle:GetWidth(), -(top + line * LINK_LINE_HEIGHT))
 
 		x = x + toggleWidth + LINK_PADDING
 		toggles[index] = toggle
@@ -789,8 +787,7 @@ local function AddCastbarIconRows(body, row, storageUnit, key, noun, sides)
 		ReflowBody(body)
 	end)
 
-	return AddSideRows(body, row, storageUnit, key, noun:gsub("^%l", string.upper), sides,
-		"Match " .. noun .. " to cast bar height", IsShown)
+	return AddSideRows(body, row, storageUnit, key, noun:gsub("^%l", string.upper), sides, "Match " .. noun .. " to cast bar height", IsShown)
 end
 
 local function BuildElementPage(body, unit, info)
@@ -853,8 +850,7 @@ local function BuildElementPage(body, unit, info)
 	end
 
 	if ns:HasElementAnchor(info.key) and info.key ~= "portrait" then
-		row = AddDropdownRow(body, row, info.tag and "Alignment" or "Anchor point",
-			AnchorOptions(info.key), function()
+		row = AddDropdownRow(body, row, info.tag and "Alignment" or "Anchor point", AnchorOptions(info.key), function()
 			return ns:GetElementAnchor(storageUnit, info.key)
 		end, function(point)
 			ns:SetElementAnchor(storageUnit, info.key, point)
@@ -889,12 +885,11 @@ local function BuildElementPage(body, unit, info)
 			end)
 		end
 
-		row = AddAxisRows(body, row, "Position", POSITION_MIN, POSITION_MAX,
-			function()
-				return ns:GetElementPosition(storageUnit, info.key)
-			end, function(axis, value)
-				ns:SetElementPosition(storageUnit, info.key, axis, value)
-			end)
+		row = AddAxisRows(body, row, "Position", POSITION_MIN, POSITION_MAX, function()
+			return ns:GetElementPosition(storageUnit, info.key)
+		end, function(axis, value)
+			ns:SetElementPosition(storageUnit, info.key, axis, value)
+		end)
 
 		TagShownRows(body, from, IsDetached)
 	end
@@ -963,8 +958,7 @@ local function BuildElementPage(body, unit, info)
 			return IsShown() and ns:GetPortraitStyle(storageUnit) == "portrait"
 		end)
 
-		row = AddSideRows(body, row, storageUnit, info.key, "Portrait", ICON_SIDES,
-			"Match portrait to frame height", IsShown)
+		row = AddSideRows(body, row, storageUnit, info.key, "Portrait", ICON_SIDES, "Match portrait to frame height", IsShown)
 	end
 
 	if info.key == "castbar" then
@@ -1041,12 +1035,11 @@ local function BuildElementPage(body, unit, info)
 		end
 
 		row = AddFontRows(body, row, storageUnit, "castbarText", "spell name ")
-		row = AddSliderRow(body, row, "Spell name max width (0 = unlimited)", TEXT_WIDTH_MIN, TEXT_WIDTH_MAX,
-			function()
-				return ns:GetElementWidth(storageUnit, "castbarText")
-			end, function(value)
-				ns:SetElementWidth(storageUnit, "castbarText", value)
-			end)
+		row = AddSliderRow(body, row, "Spell name max width (0 = unlimited)", TEXT_WIDTH_MIN, TEXT_WIDTH_MAX, function()
+			return ns:GetElementWidth(storageUnit, "castbarText")
+		end, function(value)
+			ns:SetElementWidth(storageUnit, "castbarText", value)
+		end)
 		row = AddFontRows(body, row, storageUnit, "castbarTime", "cast time ")
 	end
 
@@ -1242,12 +1235,11 @@ local function BuildElementPage(body, unit, info)
 	end
 
 	if ns:HasElementWidth(info.key) then
-		row = AddSliderRow(body, row, "Max width (0 = unlimited)", TEXT_WIDTH_MIN, TEXT_WIDTH_MAX,
-			function()
-				return ns:GetElementWidth(storageUnit, info.key)
-			end, function(value)
-				ns:SetElementWidth(storageUnit, info.key, value)
-			end)
+		row = AddSliderRow(body, row, "Max width (0 = unlimited)", TEXT_WIDTH_MIN, TEXT_WIDTH_MAX, function()
+			return ns:GetElementWidth(storageUnit, info.key)
+		end, function(value)
+			ns:SetElementWidth(storageUnit, info.key, value)
+		end)
 	end
 
 	if info.tag then
@@ -1553,8 +1545,7 @@ local function BuildCustomTextPage(body, unit)
 		end)
 	end
 
-	body.strip = ns:CreateEditableTabStrip(body, CUSTOM_TEXT_TAB_WIDTH, SelectText, CreateText, RenameText,
-		DeleteText)
+	body.strip = ns:CreateEditableTabStrip(body, CUSTOM_TEXT_TAB_WIDTH, SelectText, CreateText, RenameText, DeleteText)
 	body.strip:SetPoint("TOPLEFT", body, "TOPLEFT", 0, 0)
 
 	body.refreshers[1] = function()
@@ -1708,12 +1699,10 @@ local function BuildPriorityPage(body, unit)
 		end)
 	end
 
-	body.description = ns:CreateDescription(body, PRIORITY_TAB_WIDTH - LABEL_INSET,
-		PRIORITY_DESCRIPTION)
+	body.description = ns:CreateDescription(body, PRIORITY_TAB_WIDTH - LABEL_INSET, PRIORITY_DESCRIPTION)
 	body.description:SetPoint("TOPLEFT", body, "TOPLEFT", LABEL_INSET, 0)
 
-	body.strip = ns:CreateEditableTabStrip(body, PRIORITY_TAB_WIDTH, SelectGroup, CreateGroup,
-		RenameGroup, DeleteGroup)
+	body.strip = ns:CreateEditableTabStrip(body, PRIORITY_TAB_WIDTH, SelectGroup, CreateGroup, RenameGroup, DeleteGroup)
 	body.strip:SetPoint("TOPLEFT", body.description, "BOTTOMLEFT", -LABEL_INSET, -PAGE_GAP)
 
 	local links = CreateFrame("Frame", nil, body)
@@ -1778,8 +1767,7 @@ local function BuildPriorityPage(body, unit)
 	addButton:SetPoint("RIGHT", addRow, "LEFT", TAG_BUTTON_RIGHT, 0)
 
 	addDropdown:ClearAllPoints()
-	addDropdown:SetPoint("RIGHT", addButton, "LEFT",
-		-(TAG_BUTTON_OFFSET + STEPPER_GAP + addDropdown.IncrementButton:GetWidth()), 0)
+	addDropdown:SetPoint("RIGHT", addButton, "LEFT", -(TAG_BUTTON_OFFSET + STEPPER_GAP + addDropdown.IncrementButton:GetWidth()), 0)
 
 	members:SetHeight(members.contentHeight)
 
@@ -2025,10 +2013,8 @@ local function BuildAuraFields(fields, unit, key, Reflow, Rebuild)
 
 	from = #fields.controls + 1
 
-	row = AddToggleRow(fields, row, "Only show my debuffs on enemy NPCs",
-		Get("hideOthers"), Set("hideOthers"))
-	row = AddToggleRow(fields, row, "Only show dispellable by me", Get("onlyDispellable"),
-		Set("onlyDispellable"))
+	row = AddToggleRow(fields, row, "Only show my debuffs on enemy NPCs", Get("hideOthers"), Set("hideOthers"))
+	row = AddToggleRow(fields, row, "Only show dispellable by me", Get("onlyDispellable"), Set("onlyDispellable"))
 
 	TagShownRows(fields, from, IsHarmful)
 
@@ -2046,8 +2032,7 @@ local function BuildAuraFields(fields, unit, key, Reflow, Rebuild)
 	end)
 	TagShownRows(fields, from, IsAttached)
 
-	row = AddDropdownRow(fields, row, "Anchor point", AnchorOptions(AURA_SECTION), Get("point"),
-		Set("point"))
+	row = AddDropdownRow(fields, row, "Anchor point", AnchorOptions(AURA_SECTION), Get("point"), Set("point"))
 
 	from = #fields.controls + 1
 	row = AddAxisRows(fields, row, "Offset", OFFSET_MIN, OFFSET_MAX, function()
@@ -2072,8 +2057,7 @@ local function BuildAuraFields(fields, unit, key, Reflow, Rebuild)
 	row = AddSliderRow(fields, row, "Max icons", 1, AURA_COUNT_MAX, Get("max"), Set("max"))
 	row = AddSliderRow(fields, row, "Icons per row", 1, AURA_COUNT_MAX, Get("perRow"), Set("perRow"))
 	row = AddSliderRow(fields, row, "Spacing", 0, AURA_SPACING_MAX, Get("spacing"), Set("spacing"))
-	row = AddSliderRow(fields, row, "Row spacing", 0, AURA_SPACING_MAX, Get("rowSpacing"),
-		Set("rowSpacing"))
+	row = AddSliderRow(fields, row, "Row spacing", 0, AURA_SPACING_MAX, Get("rowSpacing"), Set("rowSpacing"))
 	row = AddDropdownRow(fields, row, "Sort by", AURA_SORTS, Get("sort"), Set("sort"))
 	row = AddDropdownRow(fields, row, "Sort direction", AURA_DIRECTIONS, Get("reverse"), Set("reverse"))
 
@@ -2102,10 +2086,8 @@ local function BuildAuraFields(fields, unit, key, Reflow, Rebuild)
 	end
 
 	from = #fields.controls + 1
-	row = AddSliderRow(fields, row, "Duration bar height", 1, AURA_BAR_HEIGHT_MAX, Get("barHeight"),
-		Set("barHeight"))
-	row = AddDropdownRow(fields, row, "Duration bar color", AURA_BAR_COLORS, Get("barColorMode"),
-		Set("barColorMode", true))
+	row = AddSliderRow(fields, row, "Duration bar height", 1, AURA_BAR_HEIGHT_MAX, Get("barHeight"), Set("barHeight"))
+	row = AddDropdownRow(fields, row, "Duration bar color", AURA_BAR_COLORS, Get("barColorMode"), Set("barColorMode", true))
 	TagShownRows(fields, from, HasBar)
 
 	from = #fields.controls + 1
@@ -2320,8 +2302,7 @@ local function BuildAurasPage(body, unit)
 
 	links:SetHeight(links.contentHeight)
 
-	body.strip = ns:CreateEditableTabStrip(body, AURA_TAB_WIDTH, SelectGroup, CreateGroup, RenameGroup,
-		DeleteGroup)
+	body.strip = ns:CreateEditableTabStrip(body, AURA_TAB_WIDTH, SelectGroup, CreateGroup, RenameGroup, DeleteGroup)
 	body.strip:SetPoint("TOPLEFT", links, "BOTTOMLEFT", 0, -PAGE_GAP)
 
 	local footer = CreateFrame("Frame", nil, body)

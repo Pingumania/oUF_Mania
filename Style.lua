@@ -151,8 +151,7 @@ end
 
 function ns:ApplyCastbarColor(element, unit, notInterruptible)
 	element.uninterruptibleColor:SetRGB(ns:GetElementColor(element.__owner.unitKey, "castbarUninterruptible"))
-	element:GetStatusBarTexture():SetVertexColorFromBoolean(notInterruptible, element.uninterruptibleColor,
-		CastbarColor(element, unit))
+	element:GetStatusBarTexture():SetVertexColorFromBoolean(notInterruptible, element.uninterruptibleColor, CastbarColor(element, unit))
 	ns:FollowBarColor(element)
 end
 
@@ -1513,11 +1512,6 @@ function ns:GROUP_LEFT()
 	end
 end
 
--- Forever client bug: a frame shown for the first time from inside an OnUpdate
--- draws its StatusBar fills at full size for one frame. RegisterUnitWatch shows
--- unit frames from SecureStateDriverManager's OnUpdate, so every unit frame
--- flashes full bars on its first show. On that first show, hide that one frame
--- with alpha 0 and restore it on the next frame.
 local function MaskFirstShow(frame)
 	if frame.firstShown then
 		return

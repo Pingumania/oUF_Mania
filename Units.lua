@@ -169,11 +169,7 @@ local function SpawnParty()
 		return
 	end
 
-	partyHeader = oUF:SpawnHeader("oUF_ManiaParty", nil,
-		"showParty", true,
-		"showSolo", false,
-		"oUF-initialConfigFunction", ConfigSnippet("party")
-	)
+	partyHeader = oUF:SpawnHeader("oUF_ManiaParty", nil, "showParty", true, "showSolo", false, "oUF-initialConfigFunction", ConfigSnippet("party"))
 
 	PlaceFrame("party", partyHeader, PARTY_ANCHOR)
 
