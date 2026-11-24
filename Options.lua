@@ -307,8 +307,8 @@ end
 local function RefreshPage(page)
 	refreshing = true
 
-	for _, refresh in ipairs(page.content.refreshers) do
-		refresh()
+	for _, Refresh in ipairs(page.content.refreshers) do
+		Refresh()
 	end
 
 	refreshing = false
@@ -401,49 +401,49 @@ local function AddControlRow(body, previous, label, offset, CreateControl, Refre
 	return RegisterControl(body, row, control)
 end
 
-local function AddSliderRow(body, previous, label, minValue, maxValue, getValue, setValue)
+local function AddSliderRow(body, previous, label, minValue, maxValue, GetValue, SetValue)
 	return AddControlRow(body, previous, label, 0, function(row)
-		return ns:CreateSlider(row, minValue, maxValue, SLIDER_STEP, getValue, function(value)
+		return ns:CreateSlider(row, minValue, maxValue, SLIDER_STEP, GetValue, function(value)
 			if not refreshing then
-				setValue(value)
+				SetValue(value)
 			end
 		end)
 	end, function(slider)
-		slider:SetValue(getValue())
+		slider:SetValue(GetValue())
 	end)
 end
 
-local function AddToggleRow(body, previous, label, getValue, setValue)
+local function AddToggleRow(body, previous, label, GetValue, SetValue)
 	return AddControlRow(body, previous, label, 0, function(row)
-		return ns:CreateToggle(row, "", getValue, setValue)
+		return ns:CreateToggle(row, "", GetValue, SetValue)
 	end, function(toggle)
-		toggle:SetValue(getValue())
+		toggle:SetValue(GetValue())
 	end)
 end
 
-local function AddDropdownRow(body, previous, label, options, getValue, setValue)
+local function AddDropdownRow(body, previous, label, options, GetValue, SetValue)
 	return AddControlRow(body, previous, label, DROPDOWN_OFFSET, function(row)
-		return ns:CreateDropdown(row, options, getValue, setValue)
+		return ns:CreateDropdown(row, options, GetValue, SetValue)
 	end, function(dropdown)
 		dropdown:GenerateMenu()
 	end)
 end
 
-local function AddColorRow(body, previous, label, getValue, setValue, commitOnOkay)
+local function AddColorRow(body, previous, label, GetValue, SetValue, commitOnOkay)
 	return AddControlRow(body, previous, label, 0, function(row)
-		return ns:CreateColorSwatch(row, getValue, setValue, nil, commitOnOkay)
+		return ns:CreateColorSwatch(row, GetValue, SetValue, nil, commitOnOkay)
 	end, function(swatch)
 		swatch:Refresh()
 	end)
 end
 
-local function AddTagEditRow(body, previous, label, title, getValue, setValue)
+local function AddTagEditRow(body, previous, label, title, GetValue, SetValue)
 	return AddControlRow(body, previous, label, TAG_INPUT_OFFSET, function(row)
-		local editBox = ns:CreateEditBox(row, getValue, setValue)
+		local editBox = ns:CreateEditBox(row, GetValue, SetValue)
 		editBox:SetWidth(TAG_INPUT_WIDTH)
 
 		local button = ns:CreateButton(row, "...", function()
-			ns:OpenTagEditor(title, getValue, setValue)
+			ns:OpenTagEditor(title, GetValue, SetValue)
 		end)
 		button:SetSize(TAG_BUTTON_WIDTH, BUTTON_HEIGHT)
 		button:SetPoint("LEFT", editBox, "RIGHT", TAG_BUTTON_OFFSET, 0)
@@ -454,23 +454,23 @@ local function AddTagEditRow(body, previous, label, title, getValue, setValue)
 	end)
 end
 
-local function AddAxisRows(body, previous, label, minValue, maxValue, getValue, setValue)
+local function AddAxisRows(body, previous, label, minValue, maxValue, GetValue, SetValue)
 	local row = previous
 
 	for index, axis in ipairs(AXES) do
 		row = AddSliderRow(body, row, label .. " " .. axis:upper(), minValue, maxValue, function()
-			return select(index, getValue())
+			return select(index, GetValue())
 		end, function(value)
-			setValue(axis, value)
+			SetValue(axis, value)
 		end)
 	end
 
 	return row
 end
 
-local function AddMediaRow(body, previous, label, mediaType, getValue, setValue)
+local function AddMediaRow(body, previous, label, mediaType, GetValue, SetValue)
 	return AddControlRow(body, previous, label, DROPDOWN_OFFSET, function(row)
-		return ns:CreateMediaDropdown(row, mediaType, getValue, setValue)
+		return ns:CreateMediaDropdown(row, mediaType, GetValue, SetValue)
 	end, function(dropdown)
 		dropdown:GenerateMenu()
 	end)
@@ -1394,11 +1394,11 @@ local function CustomTextLabel(key)
 end
 
 local function GateMouseWheel(scroll)
-	local onMouseWheel = scroll:GetScript("OnMouseWheel")
+	local OnMouseWheel = scroll:GetScript("OnMouseWheel")
 
 	scroll:SetScript("OnMouseWheel", function(self, value)
 		if self.scrollable then
-			onMouseWheel(self, value)
+			OnMouseWheel(self, value)
 		end
 	end)
 end
@@ -1558,8 +1558,8 @@ local function BuildCustomTextPage(body, unit)
 	body.strip:SetPoint("TOPLEFT", body, "TOPLEFT", 0, 0)
 
 	body.refreshers[1] = function()
-		for _, refresh in ipairs(body.fields.refreshers) do
-			refresh()
+		for _, Refresh in ipairs(body.fields.refreshers) do
+			Refresh()
 		end
 	end
 
@@ -1813,12 +1813,12 @@ local function BuildPriorityPage(body, unit)
 		addButton:SetEnabled(editable and body.pendingElement ~= nil)
 		body.list:SetEnabled(editable)
 
-		for _, refresh in ipairs(links.refreshers) do
-			refresh()
+		for _, Refresh in ipairs(links.refreshers) do
+			Refresh()
 		end
 
-		for _, refresh in ipairs(members.refreshers) do
-			refresh()
+		for _, Refresh in ipairs(members.refreshers) do
+			Refresh()
 		end
 	end
 
@@ -1888,11 +1888,11 @@ local function ResyncAuraPages()
 	end
 end
 
-local function AddButtonRow(body, previous, label, options, getValue, setValue, CreateButton)
+local function AddButtonRow(body, previous, label, options, GetValue, SetValue, CreateButton)
 	local button
 
 	local row = AddControlRow(body, previous, label, DROPDOWN_OFFSET, function(controlRow)
-		local dropdown = ns:CreateDropdown(controlRow, options, getValue, setValue)
+		local dropdown = ns:CreateDropdown(controlRow, options, GetValue, SetValue)
 
 		button = CreateButton(controlRow)
 		button:SetPoint("LEFT", dropdown.IncrementButton, "RIGHT", TAG_BUTTON_OFFSET, 0)
@@ -2358,8 +2358,8 @@ local function BuildAurasPage(body, unit)
 
 	body.refreshers[#body.refreshers + 1] = function()
 		for _, section in ipairs({ links, footer, body.fields }) do
-			for _, refresh in ipairs(section.refreshers) do
-				refresh()
+			for _, Refresh in ipairs(section.refreshers) do
+				Refresh()
 			end
 		end
 
@@ -2415,7 +2415,7 @@ local function CreatePage(parent)
 	return container
 end
 
-local function ShowPage(unit, section, build)
+local function ShowPage(unit, section, Build)
 	local pageKey = unit .. "/" .. section
 	local page = pages[pageKey]
 
@@ -2427,7 +2427,7 @@ local function ShowPage(unit, section, build)
 	if not page.built then
 		page.built = true
 		page.content.page = page
-		build(page.content)
+		Build(page.content)
 		page.content:SetHeight(page.content.contentHeight)
 	end
 

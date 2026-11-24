@@ -130,7 +130,7 @@ oUF.Tags.Methods["mania:reset"] = function()
 	return "|r"
 end
 
-local smartLevel = oUF.Tags.Methods["smartlevel"]
+local SmartLevel = oUF.Tags.Methods["smartlevel"]
 
 oUF.Tags.Methods["mania:smartlevel"] = function(unit)
 	if UnitClassification(unit) == "worldboss" then
@@ -141,7 +141,7 @@ oUF.Tags.Methods["mania:smartlevel"] = function(unit)
 		return ""
 	end
 
-	return smartLevel(unit)
+	return SmartLevel(unit)
 end
 
 oUF.Tags.Events["mania:smartlevel"] = oUF.Tags.Events["smartlevel"]

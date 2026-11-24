@@ -680,13 +680,13 @@ end
 
 local INDICATORS = {
 	{ key = "leader", element = "LeaderIndicator",
-		atlas = "UI-HUD-UnitFrame-Player-Group-LeaderIcon", postUpdate = HideOutsideGroup, groupOnly = true,
+		atlas = "UI-HUD-UnitFrame-Player-Group-LeaderIcon", PostUpdate = HideOutsideGroup, groupOnly = true,
 		tabColor = CreateColor(1, 0.82, 0) },
 	{ key = "assistant", element = "AssistantIndicator",
-		texture = [[Interface\GroupFrame\UI-Group-AssistantIcon]], postUpdate = HideOutsideGroup, groupOnly = true,
+		texture = [[Interface\GroupFrame\UI-Group-AssistantIcon]], PostUpdate = HideOutsideGroup, groupOnly = true,
 		tabColor = CreateColor(0.75, 0.75, 0.75) },
 	{ key = "raidrole", element = "RaidRoleIndicator",
-		postUpdate = HideOutsideGroup, previewVariants = GetRaidRolePreviewVariants, groupOnly = true },
+		PostUpdate = HideOutsideGroup, PreviewVariants = GetRaidRolePreviewVariants, groupOnly = true },
 	{ key = "raidtarget", element = "RaidTargetIndicator",
 		marker = 1 },
 	{ key = "combat", element = "CombatIndicator",
@@ -694,11 +694,11 @@ local INDICATORS = {
 	{ key = "phase", element = "PhaseIndicator",
 		atlas = "RaidFrame-Icon-Phasing", tabColor = CreateColor(0.73, 0.55, 1) },
 	{ key = "grouprole", element = "GroupRoleIndicator",
-		postUpdate = RoleIndicatorPostUpdate, previewVariants = GetRolePreviewVariants, groupOnly = true },
+		PostUpdate = RoleIndicatorPostUpdate, PreviewVariants = GetRolePreviewVariants, groupOnly = true },
 	{ key = "quest", element = "QuestIndicator",
-		postUpdate = QuestPostUpdate, tabColor = CreateColor(1, 0.82, 0) },
+		PostUpdate = QuestPostUpdate, tabColor = CreateColor(1, 0.82, 0) },
 	{ key = "pvp", element = "PvPIndicator",
-		postUpdate = PvPPostUpdate, previewVariants = GetPvPPreviewVariants, tabColor = PVP_COLORS.Alliance },
+		PostUpdate = PvPPostUpdate, PreviewVariants = GetPvPPreviewVariants, tabColor = PVP_COLORS.Alliance },
 	{ key = "pvpclass", element = "PvPClassificationIndicator",
 		atlas = "nameplates-icon-flag-alliance" },
 	{ key = "readycheck", element = "ReadyCheckIndicator",
@@ -1873,7 +1873,7 @@ function ns:CreateIndicators(frame)
 		ns:SetSize(indicator, INDICATOR_SIZE, INDICATOR_SIZE)
 		indicator:Hide()
 
-		indicator.PostUpdate = info.postUpdate
+		indicator.PostUpdate = info.PostUpdate
 
 		frame[info.element] = indicator
 		frame.elements[info.key] = indicator
@@ -2000,8 +2000,8 @@ end
 local function PriorityPostUpdate(element, ...)
 	local frame = element.__owner
 
-	if element.priorityPostUpdate then
-		element.priorityPostUpdate(element, ...)
+	if element.PriorityPostUpdate then
+		element.PriorityPostUpdate(element, ...)
 	end
 
 	PriorityWanted(frame)[element.priorityElement] = element:IsShown()
@@ -2013,8 +2013,8 @@ local function PriorityFadeOut(element)
 
 	PriorityWanted(frame)[element.priorityElement] = nil
 
-	if element.priorityFadeOut then
-		element.priorityFadeOut(element)
+	if element.PriorityFadeOut then
+		element.PriorityFadeOut(element)
 	end
 
 	ApplyPriorityGroup(frame, element.priorityGroup)
@@ -2029,24 +2029,24 @@ local function SetPriorityWrapper(frame, element, key)
 
 	if key then
 		if region.PostUpdate ~= PriorityPostUpdate then
-			region.priorityPostUpdate = region.PostUpdate
+			region.PriorityPostUpdate = region.PostUpdate
 			region.PostUpdate = PriorityPostUpdate
 		end
 
 		if element == "readycheck" and region.PostUpdateFadeOut ~= PriorityFadeOut then
-			region.priorityFadeOut = region.PostUpdateFadeOut
+			region.PriorityFadeOut = region.PostUpdateFadeOut
 			region.PostUpdateFadeOut = PriorityFadeOut
 		end
 
 		region.priorityElement = element
 		region.priorityGroup = key
 	elseif region.PostUpdate == PriorityPostUpdate then
-		region.PostUpdate = region.priorityPostUpdate
-		region.priorityPostUpdate = nil
+		region.PostUpdate = region.PriorityPostUpdate
+		region.PriorityPostUpdate = nil
 
 		if region.PostUpdateFadeOut == PriorityFadeOut then
-			region.PostUpdateFadeOut = region.priorityFadeOut
-			region.priorityFadeOut = nil
+			region.PostUpdateFadeOut = region.PriorityFadeOut
+			region.PriorityFadeOut = nil
 		end
 
 		region.priorityElement = nil

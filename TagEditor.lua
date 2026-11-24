@@ -195,7 +195,7 @@ end
 local window
 local editBox
 local previewText
-local currentSetValue
+local CurrentSetValue
 
 local function RefreshEditBoxPreview()
 	previewText:SetText(RenderTag(editBox:GetText()) or EMPTY_PREVIEW)
@@ -206,8 +206,8 @@ local function CloseEditor()
 end
 
 local function CommitAndClose()
-	if currentSetValue then
-		currentSetValue(editBox:GetText())
+	if CurrentSetValue then
+		CurrentSetValue(editBox:GetText())
 	end
 
 	ns:RefreshOptionsWindow()
@@ -399,13 +399,13 @@ local function BuildWindow()
 	return frame
 end
 
-function ns:OpenTagEditor(label, getValue, setValue)
+function ns:OpenTagEditor(label, GetValue, SetValue)
 	window = window or BuildWindow()
 
-	currentSetValue = setValue
+	CurrentSetValue = SetValue
 
 	window:SetTitle(TITLE_PREFIX .. label)
-	editBox:SetText((getValue and getValue()) or "")
+	editBox:SetText((GetValue and GetValue()) or "")
 	editBox:SetCursorPosition(0)
 	RefreshEditBoxPreview()
 

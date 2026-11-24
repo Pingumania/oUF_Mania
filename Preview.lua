@@ -106,7 +106,7 @@ function ns:ShowIndicatorPreview(frame, info)
 
 	ns:SetOUFElement(frame, info.element, false)
 
-	local variants = info.previewVariants and info.previewVariants()
+	local variants = info.PreviewVariants and info.PreviewVariants()
 
 	if variants and variants[1] then
 		if not indicator.previewSlot then
