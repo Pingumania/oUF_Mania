@@ -115,8 +115,8 @@ local ELEMENTS = {
 	},
 	{ key = ns.AURA_SECTION, label = "Auras", auras = true,
 		extra = { ns.AURA_SWAP_KEY, ns.AURA_COUNT_KEY, ns.AURA_DURATION_KEY, ns.AURA_DURATION_SCALE_KEY } },
-	{ key = ns.CLASS_SLOT, label = "Class resource", bar = true },
-	{ key = ns.POWER_SLOT, label = "Additional power", bar = true },
+	{ key = ns.CLASS_SLOT, label = "Class resource", bar = true, extra = { "classresourceWidth" } },
+	{ key = ns.POWER_SLOT, label = "Additional power", bar = true, extra = { "additionalpowerWidth" } },
 	{ key = "resting", label = "Resting icon" },
 	{ key = "combat", label = "Combat icon" },
 	{ key = "leader", label = "Leader icon" },
@@ -2581,6 +2581,14 @@ local function ApplyChanges(needsReload)
 	end
 end
 
+local function ResetCastbarStyles()
+	local db = ns.db
+
+	db.castbarSpark = nil
+	db.castbarSparkHidden = nil
+	db.castbarShieldStyle = nil
+end
+
 local function ResetGeneral()
 	local db = ns.db
 
@@ -2605,6 +2613,7 @@ local function ResetAll()
 	end
 
 	ResetGeneral()
+	ResetCastbarStyles()
 	ns:ResetCustomTextElements()
 	ns.db.units = nil
 	ns:ResetPriorityGroups()
@@ -2667,6 +2676,8 @@ local function ResetPage()
 			db.roleIcon = nil
 		elseif elementKey == "pvp" then
 			db.pvpIcon = nil
+		elseif elementKey == "castbar" then
+			ResetCastbarStyles()
 		elseif elementKey == PRIORITY_SECTION then
 			if stored then
 				stored.groups = nil
