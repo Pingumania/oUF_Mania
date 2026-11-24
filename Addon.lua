@@ -170,10 +170,9 @@ function ns:OnLogin()
 
 	ns:RegisterEvent("UI_SCALE_CHANGED", DeferPixelGeometry)
 	ns:RegisterEvent("DISPLAY_SIZE_CHANGED", DeferPixelGeometry)
-	ns:RegisterEvent("PLAYER_ROLES_ASSIGNED", ns.UpdatePower)
-	ns:RegisterEvent("GROUP_ROSTER_UPDATE", ns.UpdatePower)
 	ns:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED", ns.UpdatePower)
 	ns:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED", ns.ApplyAuraRestriction)
+	ns:ApplyHealerPowerEvents()
 end
 
 local INDICATOR_SIZE = 14
@@ -599,8 +598,36 @@ function ns:IsHealerPowerOnly(key)
 	return not not (stored and stored.healerPower)
 end
 
+local HEALER_POWER_EVENTS = { "PLAYER_ROLES_ASSIGNED", "GROUP_ROSTER_UPDATE" }
+
+local function AnyHealerPowerOnly()
+	for _, key in ipairs(ns.UNIT_KEYS) do
+		if ns:IsHealerPowerOnly(key) then
+			return true
+		end
+	end
+
+	return false
+end
+
+function ns:ApplyHealerPowerEvents()
+	local wanted = AnyHealerPowerOnly()
+	local registered
+
+	for _, event in ipairs(HEALER_POWER_EVENTS) do
+		registered = ns:IsEventRegistered(event, ns.UpdatePower)
+
+		if wanted and not registered then
+			ns:RegisterEvent(event, ns.UpdatePower)
+		elseif registered and not wanted then
+			ns:UnregisterEvent(event, ns.UpdatePower)
+		end
+	end
+end
+
 function ns:SetHealerPowerOnly(key, enabled)
 	Store(key, "healerPower", enabled)
+	ns:ApplyHealerPowerEvents()
 	ns:UpdatePower()
 end
 
