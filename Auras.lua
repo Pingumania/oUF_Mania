@@ -12,7 +12,6 @@ local SWAP_KEY = "aurasSwap"
 local COUNT_KEY = "auraCount"
 local DURATION_KEY = "auraDuration"
 local DURATION_SCALE_KEY = "auraDurationScale"
-local ICON_ZOOM = 0.08
 local GLOW_TEXTURE = [[Interface\TargetingFrame\UI-TargetingFrame-Stealable]]
 local GLOW_OUTSET = 3
 local DISPEL_ICON_SCALE = 0.5
@@ -49,6 +48,46 @@ ns.AURA_FILTERS = {
 	{ token = "BIG_DEFENSIVE", label = "Big defensive" },
 	{ token = "EXTERNAL_DEFENSIVE", label = "External defensive" },
 	{ token = "IMPORTANT", label = "Important" },
+}
+
+ns.AURA_TYPES = {
+	{ value = "HELPFUL", label = "Buffs" },
+	{ value = "HARMFUL", label = "Debuffs" },
+}
+
+ns.AURA_FILTER_MODES = {
+	{ value = "only", label = "Show" },
+	{ value = "exclude", label = "Hide" },
+}
+
+ns.AURA_AXES = {
+	{ value = false, label = "Horizontal" },
+	{ value = true, label = "Vertical" },
+}
+
+ns.AURA_SORTS = {
+	{ value = AuraContainerSortMethod.Default, label = "Default" },
+	{ value = AuraContainerSortMethod.Expiration, label = "Time left" },
+	{ value = AuraContainerSortMethod.Name, label = "Name" },
+	{ value = AuraContainerSortMethod.UnitFrameDebuff, label = "Debuff priority" },
+	{ value = AuraContainerSortMethod.BigDefensive, label = "Big defensives first" },
+	{ value = AuraContainerSortMethod.AuraInstanceIDOnly, label = "Application order" },
+}
+
+ns.AURA_BARS = {
+	{ value = "off", label = "Off" },
+	{ value = "bottom", label = "Bottom" },
+	{ value = "top", label = "Top" },
+}
+
+ns.AURA_BAR_COLORS = {
+	{ value = "custom", label = "Custom color" },
+	{ value = "dispel", label = "Spell type" },
+}
+
+ns.AURA_DIRECTIONS = {
+	{ value = false, label = "Normal" },
+	{ value = true, label = "Reverse" },
 }
 
 local GROUP_DEFAULTS = {
@@ -561,7 +600,7 @@ local function CreateButton(container, button)
 	local icon = holder:CreateTexture(nil, "ARTWORK")
 	ns:SetPoint(icon, "TOPLEFT", holder, "TOPLEFT", ns.BAR_INSET, -ns.BAR_INSET)
 	ns:SetPoint(icon, "BOTTOMRIGHT", holder, "BOTTOMRIGHT", -ns.BAR_INSET, ns.BAR_INSET)
-	icon:SetTexCoord(ICON_ZOOM, 1 - ICON_ZOOM, ICON_ZOOM, 1 - ICON_ZOOM)
+	icon:SetTexCoord(ns.ICON_ZOOM, 1 - ns.ICON_ZOOM, ns.ICON_ZOOM, 1 - ns.ICON_ZOOM)
 	button:SetIcon(icon)
 	button.Icon = icon
 

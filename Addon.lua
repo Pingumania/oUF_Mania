@@ -176,6 +176,8 @@ function ns:OnLogin()
 	ns:ApplyHealerPowerEvents()
 end
 
+ns.ICON_ZOOM = 0.08
+
 local INDICATOR_SIZE = 14
 ns.INDICATOR_SIZE = INDICATOR_SIZE
 
@@ -429,18 +431,5 @@ ns.PREVIEWABLE = {
 	swingtimer = true,
 	classresource = true,
 	additionalpower = true,
-	leader = true,
-	assistant = true,
-	raidrole = true,
-	raidtarget = true,
-	combat = true,
-	phase = true,
-	grouprole = true,
-	quest = true,
-	pvp = true,
-	pvpclass = true,
 	group = true,
-	readycheck = true,
-	resurrect = true,
-	summon = true,
 }

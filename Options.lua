@@ -1,48 +1,27 @@
 local _, ns = ...
 
 local WINDOW_NAME = "oUF_ManiaOptionsFrame"
-local WINDOW_WIDTH = 920
 
-local INNER_X, INNER_Y = 17, 64
-local INNER_PAD = 12
-local INNER_BOTTOM = 14
-local TAB_X, TAB_Y = 32, 27
 local LIST_WIDTH = 199
 local LIST_HEIGHT = 430
-local LIST_X = 18
 
-local INNER_HEIGHT = LIST_HEIGHT + 2 * INNER_PAD
-local LIST_Y = INNER_Y + INNER_PAD
-local WINDOW_HEIGHT = INNER_Y + INNER_HEIGHT + INNER_BOTTOM
 local LIST_SPACING = 2
-local LIST_BAR_INSET = 14
-local CONTENT_GAP = 16
-local CONTENT_RIGHT = -22
 
 local PAGE_GAP = 6
+local PAGE_WIDTH = 640
 
 local ROW_HEIGHT = 38
 local ROW_SPACING = 4
 local LABEL_INSET = 12
-local LABEL_GAP = 8
 local CONTROL_COLUMN = 300
 local DROPDOWN_OFFSET = 32
 
-local LAUNCH_WIDTH = 200
 local BUTTON_HEIGHT = 22
 local TAG_BUTTON_WIDTH = 30
-local SLIDER_STEP = 1
 
 local OFFSET_MIN, OFFSET_MAX = -200, 200
-local FREE_WIDTH_MIN, FREE_WIDTH_MAX = 40, 400
 local POSITION_MIN, POSITION_MAX = -1000, 1000
 local SIZE_MIN, SIZE_MAX = 0, 64
-local TEXT_WIDTH_MIN, TEXT_WIDTH_MAX = 0, 300
-local CASTBAR_WIDTH_MIN, CASTBAR_WIDTH_MAX = 20, 400
-
-local SCROLL_BAR_INSET = 22
-local SCROLL_BAR_GAP = 8
-local SCROLL_TOLERANCE = 1
 
 local SLIDER_WIDTH = 250
 local SLIDER_INPUT_OFFSET = 25
@@ -51,16 +30,9 @@ local TAG_BUTTON_OFFSET = 8
 local TAG_INPUT_WIDTH = SLIDER_WIDTH + SLIDER_INPUT_OFFSET - TAG_INPUT_OFFSET - TAG_BUTTON_OFFSET
 local TAG_BUTTON_RIGHT = CONTROL_COLUMN + SLIDER_WIDTH + SLIDER_INPUT_OFFSET + TAG_BUTTON_WIDTH
 
-local PREVIEW_SHOW = "Preview"
-local PREVIEW_ALL = "Preview all"
-local PREVIEW_GROUP = "Preview group"
-local PREVIEW_HIDE = "Stop preview"
-local PREVIEW_WIDTH = 110
-local HEADER_BUTTON_GAP = 6
-
 local RELOAD_POPUP = "OUF_MANIA_RELOAD"
+local DELETE_POPUP = "OUF_MANIA_DELETE"
 local DEFAULTS_POPUP = "OUF_MANIA_DEFAULTS"
-local FRAME_SECTION = "frame"
 
 local FRAME_FIELDS = {
 	"enabled", "width", "height", "showPower", "posX", "posY",
@@ -68,8 +40,6 @@ local FRAME_FIELDS = {
 }
 
 local ALL_KEY = ns.ALL_KEY
-local GENERAL_LABEL = "General"
-local LINKED_MARKER = " *"
 
 local UNIT_LABELS = {
 	player = "Player",
@@ -99,14 +69,11 @@ local DISPEL_ROWS = {
 local ELEMENTS = {
 	{ key = "healthbar", label = "Health bar", noShow = true, noOffset = true },
 	{ key = "powerbar", label = "Power bar", bar = true, noShow = true, noOffset = true },
-	{ key = CUSTOM_TEXT_SECTION, label = "Text", custom = true },
-	{ key = ns.PREDICTION_SECTION, label = "Health prediction", prediction = true },
-	{ key = "portrait", label = "Portrait", noOffset = true },
-	{
-		key = "castbar",
-		label = "Cast bar",
-	},
-	{ key = ns.AURA_SECTION, label = "Auras", auras = true },
+	{ key = CUSTOM_TEXT_SECTION, label = "Text" },
+	{ key = ns.PREDICTION_SECTION, label = "Health prediction" },
+	{ key = "portrait", label = "Portrait", noOffset = true, noAnchor = true, noSize = true },
+	{ key = "castbar", label = "Cast bar", noSize = true, noWidth = true },
+	{ key = ns.AURA_SECTION, label = "Auras" },
 	{ key = ns.CLASS_SLOT, label = "Class resource", bar = true },
 	{ key = ns.POWER_SLOT, label = "Additional power", bar = true },
 	{ key = "resting", label = "Resting icon" },
@@ -125,24 +92,15 @@ local ELEMENTS = {
 	{ key = "pvpclass", label = "PvP classification" },
 	{ key = "group", label = "Raid group tab" },
 	{ key = "header", label = "Header bar", sizeLabel = "Height" },
-	{
-		key = "threat",
-		label = "Threat glow",
-		sizeLabel = "Glow size",
-		noOffset = true,
-	},
+	{ key = "threat", label = "Threat glow", sizeLabel = "Glow size", noOffset = true },
 	{ key = ns.DISPEL_SECTION, label = "Dispel highlight", noShow = true, noOffset = true },
-	{ key = ns.PRIORITY_SECTION, label = "Priority groups", priority = true },
+	{ key = ns.PRIORITY_SECTION, label = "Priority groups" },
 }
 
 if C_SwingTimer then
 	for index, info in ipairs(ELEMENTS) do
 		if info.key == ns.POWER_SLOT then
-			table.insert(ELEMENTS, index + 1, {
-				key = "swingtimer",
-				label = "Swing timer",
-				bar = true,
-			})
+			table.insert(ELEMENTS, index + 1, { key = "swingtimer", label = "Swing timer", bar = true })
 			break
 		end
 	end
@@ -150,13 +108,10 @@ end
 
 local LINK_PADDING = 12
 local LINK_WIDTH = TAG_BUTTON_RIGHT + LINK_PADDING
-local LINK_TOGGLE_GAP = 2
 local LINK_LINE_HEIGHT = 30
 local LINK_BUTTON_WIDTH = 60
-local LINK_BUTTON_GAP = 6
 
 local EMPTY = {}
-local AXES = { "x", "y" }
 
 local SWING_BAR_COLORS = {
 	{ key = "swingtimerMainHand", label = "Main hand color" },
@@ -263,13 +218,13 @@ local function RefreshPreviewButton()
 	previewButton:SetShown(mode ~= nil)
 
 	if IsPreviewing(mode, unit, element) then
-		previewButton:SetText(PREVIEW_HIDE)
+		previewButton:SetText("Stop preview")
 	elseif mode == "element" then
-		previewButton:SetText(PREVIEW_SHOW)
+		previewButton:SetText("Preview")
 	elseif mode == "group" then
-		previewButton:SetText(PREVIEW_GROUP)
+		previewButton:SetText("Preview group")
 	else
-		previewButton:SetText(PREVIEW_ALL)
+		previewButton:SetText("Preview all")
 	end
 end
 
@@ -307,6 +262,36 @@ function ns:RefreshOptionsWindow()
 	end
 
 	RefreshListLabels()
+end
+
+local function CreateBody(parent)
+	local body = CreateFrame("Frame", nil, parent)
+
+	body.refreshers = {}
+	body.controls = {}
+	body.contentHeight = 0
+
+	return body
+end
+
+local function RefreshRows(body)
+	for _, Refresh in ipairs(body.refreshers) do
+		Refresh()
+	end
+end
+
+local function ResyncPage(unit, section)
+	local page = pages[unit .. "/" .. section]
+
+	if page and page.built then
+		page.content:Resync()
+	end
+end
+
+local function ResyncPages(section)
+	for _, info in ipairs(UNITS) do
+		ResyncPage(info.key, section)
+	end
 end
 
 local function RegisterControl(body, row, control)
@@ -359,7 +344,7 @@ local function CreateRow(body, previous, label, height)
 	if label then
 		local text = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 		text:SetPoint("LEFT", row, "LEFT", LABEL_INSET, 0)
-		text:SetPoint("RIGHT", row, "LEFT", CONTROL_COLUMN - LABEL_GAP, 0)
+		text:SetPoint("RIGHT", row, "LEFT", CONTROL_COLUMN - 8, 0)
 		text:SetJustifyH("LEFT")
 		text:SetWordWrap(false)
 		text:SetText(label)
@@ -384,7 +369,7 @@ end
 
 local function AddSliderRow(body, previous, label, minValue, maxValue, GetValue, SetValue)
 	return AddControlRow(body, previous, label, 0, function(row)
-		return ns:CreateSlider(row, minValue, maxValue, SLIDER_STEP, GetValue, function(value)
+		return ns:CreateSlider(row, minValue, maxValue, 1, GetValue, function(value)
 			if not refreshing then
 				SetValue(value)
 			end
@@ -418,6 +403,50 @@ local function AddColorRow(body, previous, label, GetValue, SetValue, commitOnOk
 	end)
 end
 
+local function AddShownRow(body, previous, label, storageUnit, key, OnChanged)
+	return AddToggleRow(body, previous, label, function()
+		return ns:IsElementShown(storageUnit, key)
+	end, function(value)
+		ns:SetElementShown(storageUnit, key, value)
+
+		if OnChanged then
+			OnChanged()
+		end
+	end)
+end
+
+local function AddElementColorRow(body, previous, label, storageUnit, key)
+	return AddColorRow(body, previous, label, function()
+		return ns:GetElementColor(storageUnit, key)
+	end, function(r, g, b)
+		ns:SetElementColor(storageUnit, key, r, g, b)
+	end)
+end
+
+local function AddSizeRow(body, previous, label, minValue, maxValue, storageUnit, key)
+	return AddSliderRow(body, previous, label, minValue, maxValue, function()
+		return ns:GetElementSize(storageUnit, key)
+	end, function(value)
+		ns:SetElementSize(storageUnit, key, value)
+	end)
+end
+
+local function AddOpacityRow(body, previous, label, GetAlpha, SetAlpha)
+	return AddSliderRow(body, previous, label, 0, ALPHA_PERCENT_MAX, function()
+		return Round(GetAlpha() * ALPHA_PERCENT_MAX)
+	end, function(value)
+		SetAlpha(value / ALPHA_PERCENT_MAX)
+	end)
+end
+
+local function AddElementOpacityRow(body, previous, label, storageUnit, key)
+	return AddOpacityRow(body, previous, label, function()
+		return ns:GetElementAlpha(storageUnit, key)
+	end, function(value)
+		ns:SetElementAlpha(storageUnit, key, value)
+	end)
+end
+
 local function AddTagEditRow(body, previous, label, title, GetValue, SetValue)
 	return AddControlRow(body, previous, label, TAG_INPUT_OFFSET, function(row)
 		local editBox = ns:CreateEditBox(row, GetValue, SetValue)
@@ -438,7 +467,7 @@ end
 local function AddAxisRows(body, previous, label, minValue, maxValue, GetValue, SetValue)
 	local row = previous
 
-	for index, axis in ipairs(AXES) do
+	for index, axis in ipairs({ "x", "y" }) do
 		row = AddSliderRow(body, row, label .. " " .. axis:upper(), minValue, maxValue, function()
 			return select(index, GetValue())
 		end, function(value)
@@ -637,7 +666,7 @@ local function AddLinkRow(body, previous, element, units)
 			ns:RefreshOptionsWindow()
 		end)
 
-		toggleWidth = toggle:GetWidth() + toggle.Text:GetStringWidth() + LINK_TOGGLE_GAP
+		toggleWidth = toggle:GetWidth() + toggle.Text:GetStringWidth() + 2
 		toggleHeight = toggle:GetHeight()
 
 		if x > 0 and x + toggleWidth > available then
@@ -671,7 +700,7 @@ local function AddLinkRow(body, previous, element, units)
 		SetAll(true)
 	end)
 	all:SetSize(LINK_BUTTON_WIDTH, BUTTON_HEIGHT)
-	ns:SetPoint(all, "RIGHT", none, "LEFT", -LINK_BUTTON_GAP, 0)
+	ns:SetPoint(all, "RIGHT", none, "LEFT", -6, 0)
 
 	body.refreshers[#body.refreshers + 1] = function()
 		for index, key in ipairs(units) do
@@ -720,20 +749,13 @@ local function AddSideRows(body, row, storageUnit, key, title, sides, matchLabel
 
 	local gapFrom = #body.controls + 1
 
-	row = AddSliderRow(body, row, title .. " gap", SPACING_MIN, SPACING_MAX, function()
-		return ns:GetElementSize(storageUnit, key .. "Gap")
-	end, function(value)
-		ns:SetElementSize(storageUnit, key .. "Gap", value)
-	end)
+	row = AddSizeRow(body, row, title .. " gap", SPACING_MIN, SPACING_MAX, storageUnit, key .. "Gap")
 
 	TagShownRows(body, gapFrom, function()
 		return ns:GetElementAnchor(storageUnit, key) ~= "CENTER"
 	end)
 
-	row = AddToggleRow(body, row, matchLabel, function()
-		return ns:IsElementShown(storageUnit, key .. "Match")
-	end, function(value)
-		ns:SetElementShown(storageUnit, key .. "Match", value)
+	row = AddShownRow(body, row, matchLabel, storageUnit, key .. "Match", function()
 		ns:DeferMethod(ns, "UpdatePixelGeometry")
 		ReflowBody(body)
 	end)
@@ -742,11 +764,7 @@ local function AddSideRows(body, row, storageUnit, key, title, sides, matchLabel
 
 	from = #body.controls + 1
 
-	row = AddSliderRow(body, row, title .. " size", ICON_SIZE_MIN, SIZE_MAX, function()
-		return ns:GetElementSize(storageUnit, key)
-	end, function(value)
-		ns:SetElementSize(storageUnit, key, value)
-	end)
+	row = AddSizeRow(body, row, title .. " size", ICON_SIZE_MIN, SIZE_MAX, storageUnit, key)
 
 	TagRows(body, from, function()
 		return IsShown() and not ns:IsElementShown(storageUnit, key .. "Match")
@@ -768,18 +786,238 @@ local function AddCastbarIconRows(body, row, storageUnit, key, noun, sides)
 	return AddSideRows(body, row, storageUnit, key, noun:gsub("^%l", string.upper), sides, "Match " .. noun .. " to cast bar height", IsShown)
 end
 
+local function AddUnitLinkRow(body, previous, unit, section, OnChanged)
+	local units = ns:GetElementUnits(section)
+
+	if #units < 2 then
+		return previous
+	elseif unit == ALL_KEY then
+		return AddLinkRow(body, previous, section, units)
+	end
+
+	return AddToggleRow(body, previous, "Use All units settings", function()
+		return ns:IsElementLinked(unit, section)
+	end, function(value)
+		ns:SetElementLinked({ unit }, section, value)
+
+		if OnChanged then
+			OnChanged()
+		end
+
+		ns:RefreshOptionsWindow()
+	end)
+end
+
+local function LockLinkedRows(body, first, unit, section)
+	if unit == ALL_KEY or #ns:GetElementUnits(section) < 2 then
+		return
+	end
+
+	local last = #body.controls
+
+	body.refreshers[#body.refreshers + 1] = function()
+		local linked = ns:IsElementLinked(unit, section)
+
+		for index = first, last do
+			body.controls[index].locked = linked
+			ApplyRowState(body.controls[index])
+		end
+	end
+end
+
+local DETAIL_ROWS = {
+	portrait = function(body, row, storageUnit, key)
+		local function IsShown()
+			return ns:IsElementShown(storageUnit, key)
+		end
+
+		local from = #body.controls + 1
+
+		row = AddDropdownRow(body, row, "Style", ns:GetPortraitStyles(), function()
+			return ns:GetPortraitStyle(storageUnit)
+		end, function(value)
+			ns:SetPortraitStyle(storageUnit, value)
+			ReflowBody(body)
+		end)
+
+		TagRows(body, from, IsShown)
+
+		from = #body.controls + 1
+
+		row = AddShownRow(body, row, "Mirror portrait", storageUnit, "portraitMirror")
+
+		TagRows(body, from, function()
+			return IsShown() and ns:GetPortraitStyle(storageUnit) == "portrait"
+		end)
+
+		return AddSideRows(body, row, storageUnit, key, "Portrait", ICON_SIDES, "Match portrait to frame height", IsShown)
+	end,
+	castbar = function(body, row, storageUnit, key)
+		local function IsBoxed()
+			local placement = ns:GetElementPlacement(storageUnit, key)
+			return placement == ns.PLACEMENT_OUTSIDE or placement == ns.PLACEMENT_FREE
+		end
+
+		row = AddCastbarIconRows(body, row, storageUnit, "castbarIcon", "icon", ICON_SIDES)
+		row = AddCastbarIconRows(body, row, storageUnit, "castbarShield", "shield", SHIELD_SIDES)
+
+		local shieldStyleFrom = #body.controls + 1
+
+		row = AddDropdownRow(body, row, "Shield style", ns:GetShieldStyles(), function()
+			return ns:GetShieldStyle()
+		end, function(value)
+			ns:SetShieldStyle(value)
+		end)
+
+		TagRows(body, shieldStyleFrom, function()
+			return ns:IsElementShown(storageUnit, "castbarShield")
+		end)
+
+		row = AddSizeRow(body, row, "Height", SIZE_MIN, SIZE_MAX, storageUnit, "castbar")
+
+		row = AddToggleRow(body, row, "Show spark", function()
+			return ns:IsSparkShown()
+		end, function(value)
+			ns:SetSparkShown(value)
+			ReflowBody(body)
+		end)
+
+		local sparkFrom = #body.controls + 1
+
+		row = AddDropdownRow(body, row, "Spark style", ns:GetSparkStyles(), function()
+			return ns:GetSparkStyle()
+		end, function(value)
+			ns:SetSparkStyle(value)
+		end)
+
+		TagRows(body, sparkFrom, function()
+			return ns:IsSparkShown()
+		end)
+
+		local widthMatchFrom = #body.controls + 1
+
+		row = AddShownRow(body, row, "Match cast bar to frame width", storageUnit, "castbarWidthMatch", function()
+			ns:DeferMethod(ns, "UpdatePixelGeometry")
+			ReflowBody(body)
+		end)
+
+		local widthFrom = #body.controls + 1
+
+		row = AddSizeRow(body, row, "Width", 20, 400, storageUnit, "castbarWidth")
+
+		TagShownRows(body, widthMatchFrom, IsBoxed)
+
+		TagRows(body, widthFrom, function()
+			return not ns:IsElementShown(storageUnit, "castbarWidthMatch")
+		end)
+
+		if storageUnit == "player" or storageUnit == ALL_KEY then
+			row = AddShownRow(body, row, "Show latency", storageUnit, "castbarLatency")
+		end
+
+		row = AddFontRows(body, row, storageUnit, "castbarText", "spell name ")
+		row = AddSliderRow(body, row, "Spell name max width (0 = unlimited)", 0, 300, function()
+			return ns:GetElementWidth(storageUnit, "castbarText")
+		end, function(value)
+			ns:SetElementWidth(storageUnit, "castbarText", value)
+		end)
+		return AddFontRows(body, row, storageUnit, "castbarTime", "cast time ")
+	end,
+	swingtimer = function(body, row, storageUnit)
+		row = AddShownRow(body, row, "Only show in combat", storageUnit, "swingtimerCombat")
+		row = AddShownRow(body, row, "Show timer", storageUnit, "swingtimerTime")
+
+		row = AddFontRows(body, row, storageUnit, "swingtimerTime", "timer ")
+
+		row = AddShownRow(body, row, "Separate bars", storageUnit, "swingtimerSeparate", function()
+			ReflowBody(body)
+		end)
+
+		local gapFrom = #body.controls + 1
+
+		row = AddSizeRow(body, row, "Gap between bars", SPACING_MIN, SPACING_MAX, storageUnit, "swingtimerGap")
+
+		TagRows(body, gapFrom, function()
+			return ns:IsElementShown(storageUnit, "swingtimerSeparate")
+		end)
+
+		for _, entry in ipairs(SWING_BAR_COLORS) do
+			row = AddElementColorRow(body, row, entry.label, storageUnit, entry.key)
+		end
+
+		return row
+	end,
+	threat = function(body, row, storageUnit, key)
+		row = AddDropdownRow(body, row, "Color", ns:GetThreatColorModes(), function()
+			return ns:GetThreatColorMode(storageUnit)
+		end, function(value)
+			ns:SetElementColorMode(storageUnit, key, value)
+		end)
+
+		row = AddElementColorRow(body, row, "Custom color", storageUnit, key)
+		row = AddElementOpacityRow(body, row, "Opacity", storageUnit, key)
+
+		return AddShownRow(body, row, "Color border", storageUnit, "threatBorder")
+	end,
+	quest = function(body, row)
+		return AddDropdownRow(body, row, "Icon style", ns:GetQuestIconStyles(), function()
+			return ns:GetQuestIconStyle()
+		end, function(value)
+			ns:SetQuestIconStyle(value)
+		end)
+	end,
+	grouprole = function(body, row)
+		return AddDropdownRow(body, row, "Icon style", ns:GetRoleIconStyles(), function()
+			return ns:GetRoleIconStyle()
+		end, function(value)
+			ns:SetRoleIconStyle(value)
+		end)
+	end,
+	[ns.DISPEL_SECTION] = function(body, row, storageUnit)
+		for _, entry in ipairs(DISPEL_ROWS) do
+			row = AddShownRow(body, row, entry.label, storageUnit, entry.key)
+		end
+
+		return row
+	end,
+}
+
+local LAYOUT_ROWS = {
+	pvp = function(body, row)
+		return AddDropdownRow(body, row, "Icon style", ns:GetPvPIconStyles(), function()
+			return ns:GetPvPIconStyle()
+		end, function(value)
+			ns:SetPvPIconStyle(value)
+		end)
+	end,
+}
+
+local COLOR_ROWS = {
+	healthbar = function(body, row, storageUnit)
+		return AddShownRow(body, row, "Color by dispellable debuff", storageUnit, "healthbarDispel")
+	end,
+	powerbar = function(body, row, storageUnit)
+		row = AddShownRow(body, row, "Show cost prediction", storageUnit, "powerbarCost")
+		row = AddElementColorRow(body, row, "Cost prediction color", storageUnit, "powerbarCost")
+
+		return AddElementOpacityRow(body, row, "Cost prediction opacity", storageUnit, "powerbarCost")
+	end,
+	castbar = function(body, row, storageUnit)
+		return AddElementColorRow(body, row, "Not interruptible color", storageUnit, "castbarUninterruptible")
+	end,
+}
+
+local function AddExtraRows(builders, body, row, storageUnit, key)
+	local AddRows = builders[key]
+	return AddRows and AddRows(body, row, storageUnit, key) or row
+end
+
 local function BuildElementPage(body, unit, info)
-	local units = ns:GetElementUnits(info.key)
-	local multiUnit = #units > 1
 	local storageUnit = StorageUnit(unit, info.key)
 	local row
 
 	local function IsDetached()
 		return ns:GetElementPlacement(storageUnit, info.key) == ns.PLACEMENT_FREE
-	end
-
-	local function IsBelow()
-		return ns:GetElementPlacement(storageUnit, info.key) == ns.PLACEMENT_OUTSIDE
 	end
 
 	local function IsAttached()
@@ -791,30 +1029,12 @@ local function BuildElementPage(body, unit, info)
 		return not IsDetached()
 	end
 
-	local function IsBoxed()
-		return IsBelow() or IsDetached()
-	end
-
-	if unit == ALL_KEY then
-		if multiUnit then
-			row = AddLinkRow(body, nil, info.key, units)
-		end
-	elseif multiUnit then
-		row = AddToggleRow(body, nil, "Use All units settings", function()
-			return ns:IsElementLinked(unit, info.key)
-		end, function(value)
-			ns:SetElementLinked({ unit }, info.key, value)
-			ns:RefreshOptionsWindow()
-		end)
-	end
+	row = AddUnitLinkRow(body, nil, unit, info.key)
 
 	local first = #body.controls + 1
 
 	if not info.noShow then
-		row = AddToggleRow(body, row, "Show", function()
-			return ns:IsElementShown(storageUnit, info.key)
-		end, function(value)
-			ns:SetElementShown(storageUnit, info.key, value)
+		row = AddShownRow(body, row, "Show", storageUnit, info.key, function()
 			ReflowBody(body)
 		end)
 	end
@@ -827,7 +1047,7 @@ local function BuildElementPage(body, unit, info)
 		end)
 	end
 
-	if ns:HasElementAnchor(info.key) and info.key ~= "portrait" then
+	if ns:HasElementAnchor(info.key) and not info.noAnchor then
 		row = AddDropdownRow(body, row, info.tag and "Alignment" or "Anchor point", AnchorOptions(info.key), function()
 			return ns:GetElementAnchor(storageUnit, info.key)
 		end, function(point)
@@ -855,12 +1075,8 @@ local function BuildElementPage(body, unit, info)
 	if ns:HasFreePlacement(info.key) then
 		local from = #body.controls + 1
 
-		if info.key ~= "castbar" then
-			row = AddSliderRow(body, row, "Width", FREE_WIDTH_MIN, FREE_WIDTH_MAX, function()
-				return ns:GetElementSize(storageUnit, info.key .. "Width")
-			end, function(value)
-				ns:SetElementSize(storageUnit, info.key .. "Width", value)
-			end)
+		if not info.noWidth then
+			row = AddSizeRow(body, row, "Width", 40, 400, storageUnit, info.key .. "Width")
 		end
 
 		row = AddAxisRows(body, row, "Position", POSITION_MIN, POSITION_MAX, function()
@@ -908,213 +1124,7 @@ local function BuildElementPage(body, unit, info)
 		end
 	end
 
-	if info.key == "portrait" then
-		local function IsShown()
-			return ns:IsElementShown(storageUnit, info.key)
-		end
-
-		local from = #body.controls + 1
-
-		row = AddDropdownRow(body, row, "Style", ns:GetPortraitStyles(), function()
-			return ns:GetPortraitStyle(storageUnit)
-		end, function(value)
-			ns:SetPortraitStyle(storageUnit, value)
-			ReflowBody(body)
-		end)
-
-		TagRows(body, from, IsShown)
-
-		from = #body.controls + 1
-
-		row = AddToggleRow(body, row, "Mirror portrait", function()
-			return ns:IsElementShown(storageUnit, "portraitMirror")
-		end, function(value)
-			ns:SetElementShown(storageUnit, "portraitMirror", value)
-		end)
-
-		TagRows(body, from, function()
-			return IsShown() and ns:GetPortraitStyle(storageUnit) == "portrait"
-		end)
-
-		row = AddSideRows(body, row, storageUnit, info.key, "Portrait", ICON_SIDES, "Match portrait to frame height", IsShown)
-	end
-
-	if info.key == "castbar" then
-		row = AddCastbarIconRows(body, row, storageUnit, "castbarIcon", "icon", ICON_SIDES)
-		row = AddCastbarIconRows(body, row, storageUnit, "castbarShield", "shield", SHIELD_SIDES)
-
-		local shieldStyleFrom = #body.controls + 1
-
-		row = AddDropdownRow(body, row, "Shield style", ns:GetShieldStyles(), function()
-			return ns:GetShieldStyle()
-		end, function(value)
-			ns:SetShieldStyle(value)
-		end)
-
-		TagRows(body, shieldStyleFrom, function()
-			return ns:IsElementShown(storageUnit, "castbarShield")
-		end)
-
-		row = AddSliderRow(body, row, "Height", SIZE_MIN, SIZE_MAX, function()
-			return ns:GetElementSize(storageUnit, "castbar")
-		end, function(value)
-			ns:SetElementSize(storageUnit, "castbar", value)
-		end)
-
-		row = AddToggleRow(body, row, "Show spark", function()
-			return ns:IsSparkShown()
-		end, function(value)
-			ns:SetSparkShown(value)
-			ReflowBody(body)
-		end)
-
-		local sparkFrom = #body.controls + 1
-
-		row = AddDropdownRow(body, row, "Spark style", ns:GetSparkStyles(), function()
-			return ns:GetSparkStyle()
-		end, function(value)
-			ns:SetSparkStyle(value)
-		end)
-
-		TagRows(body, sparkFrom, function()
-			return ns:IsSparkShown()
-		end)
-
-		local widthMatchFrom = #body.controls + 1
-
-		row = AddToggleRow(body, row, "Match cast bar to frame width", function()
-			return ns:IsElementShown(storageUnit, "castbarWidthMatch")
-		end, function(value)
-			ns:SetElementShown(storageUnit, "castbarWidthMatch", value)
-			ns:DeferMethod(ns, "UpdatePixelGeometry")
-			ReflowBody(body)
-		end)
-
-		local widthFrom = #body.controls + 1
-
-		row = AddSliderRow(body, row, "Width", CASTBAR_WIDTH_MIN, CASTBAR_WIDTH_MAX, function()
-			return ns:GetElementSize(storageUnit, "castbarWidth")
-		end, function(value)
-			ns:SetElementSize(storageUnit, "castbarWidth", value)
-		end)
-
-		TagShownRows(body, widthMatchFrom, IsBoxed)
-
-		TagRows(body, widthFrom, function()
-			return not ns:IsElementShown(storageUnit, "castbarWidthMatch")
-		end)
-
-		if storageUnit == "player" or storageUnit == ALL_KEY then
-			row = AddToggleRow(body, row, "Show latency", function()
-				return ns:IsElementShown(storageUnit, "castbarLatency")
-			end, function(value)
-				ns:SetElementShown(storageUnit, "castbarLatency", value)
-			end)
-		end
-
-		row = AddFontRows(body, row, storageUnit, "castbarText", "spell name ")
-		row = AddSliderRow(body, row, "Spell name max width (0 = unlimited)", TEXT_WIDTH_MIN, TEXT_WIDTH_MAX, function()
-			return ns:GetElementWidth(storageUnit, "castbarText")
-		end, function(value)
-			ns:SetElementWidth(storageUnit, "castbarText", value)
-		end)
-		row = AddFontRows(body, row, storageUnit, "castbarTime", "cast time ")
-	end
-
-	if info.key == "swingtimer" then
-		row = AddToggleRow(body, row, "Only show in combat", function()
-			return ns:IsElementShown(storageUnit, "swingtimerCombat")
-		end, function(value)
-			ns:SetElementShown(storageUnit, "swingtimerCombat", value)
-		end)
-
-		row = AddToggleRow(body, row, "Show timer", function()
-			return ns:IsElementShown(storageUnit, "swingtimerTime")
-		end, function(value)
-			ns:SetElementShown(storageUnit, "swingtimerTime", value)
-		end)
-
-		row = AddFontRows(body, row, storageUnit, "swingtimerTime", "timer ")
-
-		row = AddToggleRow(body, row, "Separate bars", function()
-			return ns:IsElementShown(storageUnit, "swingtimerSeparate")
-		end, function(value)
-			ns:SetElementShown(storageUnit, "swingtimerSeparate", value)
-			ReflowBody(body)
-		end)
-
-		local gapFrom = #body.controls + 1
-
-		row = AddSliderRow(body, row, "Gap between bars", SPACING_MIN, SPACING_MAX, function()
-			return ns:GetElementSize(storageUnit, "swingtimerGap")
-		end, function(value)
-			ns:SetElementSize(storageUnit, "swingtimerGap", value)
-		end)
-
-		TagRows(body, gapFrom, function()
-			return ns:IsElementShown(storageUnit, "swingtimerSeparate")
-		end)
-
-		for _, entry in ipairs(SWING_BAR_COLORS) do
-			row = AddColorRow(body, row, entry.label, function()
-				return ns:GetElementColor(storageUnit, entry.key)
-			end, function(r, g, b)
-				ns:SetElementColor(storageUnit, entry.key, r, g, b)
-			end)
-		end
-	end
-
-	if info.key == "threat" then
-		row = AddDropdownRow(body, row, "Color", ns:GetThreatColorModes(), function()
-			return ns:GetThreatColorMode(storageUnit)
-		end, function(value)
-			ns:SetElementColorMode(storageUnit, info.key, value)
-		end)
-
-		row = AddColorRow(body, row, "Custom color", function()
-			return ns:GetElementColor(storageUnit, info.key)
-		end, function(r, g, b)
-			ns:SetElementColor(storageUnit, info.key, r, g, b)
-		end)
-
-		row = AddSliderRow(body, row, "Opacity", 0, ALPHA_PERCENT_MAX, function()
-			return Round(ns:GetElementAlpha(storageUnit, info.key) * ALPHA_PERCENT_MAX)
-		end, function(value)
-			ns:SetElementAlpha(storageUnit, info.key, value / ALPHA_PERCENT_MAX)
-		end)
-
-		row = AddToggleRow(body, row, "Color border", function()
-			return ns:IsElementShown(storageUnit, "threatBorder")
-		end, function(value)
-			ns:SetElementShown(storageUnit, "threatBorder", value)
-		end)
-	end
-
-	if info.key == ns.DISPEL_SECTION then
-		for _, entry in ipairs(DISPEL_ROWS) do
-			row = AddToggleRow(body, row, entry.label, function()
-				return ns:IsElementShown(storageUnit, entry.key)
-			end, function(value)
-				ns:SetElementShown(storageUnit, entry.key, value)
-			end)
-		end
-	end
-
-	if info.key == "quest" then
-		row = AddDropdownRow(body, row, "Icon style", ns:GetQuestIconStyles(), function()
-			return ns:GetQuestIconStyle()
-		end, function(value)
-			ns:SetQuestIconStyle(value)
-		end)
-	end
-
-	if info.key == "grouprole" then
-		row = AddDropdownRow(body, row, "Icon style", ns:GetRoleIconStyles(), function()
-			return ns:GetRoleIconStyle()
-		end, function(value)
-			ns:SetRoleIconStyle(value)
-		end)
-	end
+	row = AddExtraRows(DETAIL_ROWS, body, row, storageUnit, info.key)
 
 	if ns:HasElementLayout(info.key) then
 		row = AddDropdownRow(body, row, "Style", ns:GetElementLayouts(), function()
@@ -1124,22 +1134,12 @@ local function BuildElementPage(body, unit, info)
 		end)
 	end
 
-	if info.key == "pvp" then
-		row = AddDropdownRow(body, row, "Icon style", ns:GetPvPIconStyles(), function()
-			return ns:GetPvPIconStyle()
-		end, function(value)
-			ns:SetPvPIconStyle(value)
-		end)
-	end
+	row = AddExtraRows(LAYOUT_ROWS, body, row, storageUnit, info.key)
 
-	if info.key ~= "castbar" and info.key ~= "portrait" and ns:HasElementSize(info.key) then
+	if not info.noSize and ns:HasElementSize(info.key) then
 		local label = info.sizeLabel or (info.bar and "Height" or "Size")
 
-		row = AddSliderRow(body, row, label, ns.Defaults.elements[info.key].size.min or SIZE_MIN, SIZE_MAX, function()
-			return ns:GetElementSize(storageUnit, info.key)
-		end, function(value)
-			ns:SetElementSize(storageUnit, info.key, value)
-		end)
+		row = AddSizeRow(body, row, label, ns.Defaults.elements[info.key].size.min or SIZE_MIN, SIZE_MAX, storageUnit, info.key)
 	end
 
 	if ns:HasElementColorMode(info.key) then
@@ -1149,47 +1149,9 @@ local function BuildElementPage(body, unit, info)
 			ns:SetElementColorMode(storageUnit, info.key, value)
 		end)
 
-		row = AddColorRow(body, row, "Custom color", function()
-			return ns:GetElementColor(storageUnit, info.key)
-		end, function(r, g, b)
-			ns:SetElementColor(storageUnit, info.key, r, g, b)
-		end)
+		row = AddElementColorRow(body, row, "Custom color", storageUnit, info.key)
 
-		if info.key == "castbar" then
-			row = AddColorRow(body, row, "Not interruptible color", function()
-				return ns:GetElementColor(storageUnit, "castbarUninterruptible")
-			end, function(r, g, b)
-				ns:SetElementColor(storageUnit, "castbarUninterruptible", r, g, b)
-			end)
-		end
-
-		if info.key == "powerbar" then
-			row = AddToggleRow(body, row, "Show cost prediction", function()
-				return ns:IsElementShown(storageUnit, "powerbarCost")
-			end, function(value)
-				ns:SetElementShown(storageUnit, "powerbarCost", value)
-			end)
-
-			row = AddColorRow(body, row, "Cost prediction color", function()
-				return ns:GetElementColor(storageUnit, "powerbarCost")
-			end, function(r, g, b)
-				ns:SetElementColor(storageUnit, "powerbarCost", r, g, b)
-			end)
-
-			row = AddSliderRow(body, row, "Cost prediction opacity", 0, ALPHA_PERCENT_MAX, function()
-				return Round(ns:GetElementAlpha(storageUnit, "powerbarCost") * ALPHA_PERCENT_MAX)
-			end, function(value)
-				ns:SetElementAlpha(storageUnit, "powerbarCost", value / ALPHA_PERCENT_MAX)
-			end)
-		end
-
-		if info.key == "healthbar" then
-			row = AddToggleRow(body, row, "Color by dispellable debuff", function()
-				return ns:IsElementShown(storageUnit, "healthbarDispel")
-			end, function(value)
-				ns:SetElementShown(storageUnit, "healthbarDispel", value)
-			end)
-		end
+		row = AddExtraRows(COLOR_ROWS, body, row, storageUnit, info.key)
 	end
 
 	if ns:HasElementBackground(info.key) then
@@ -1205,15 +1167,15 @@ local function BuildElementPage(body, unit, info)
 			ns:SetElementBackgroundColor(storageUnit, info.key, r, g, b)
 		end)
 
-		row = AddSliderRow(body, row, "Background opacity", 0, ALPHA_PERCENT_MAX, function()
-			return Round(ns:GetElementBackgroundAlpha(storageUnit, info.key) * ALPHA_PERCENT_MAX)
+		row = AddOpacityRow(body, row, "Background opacity", function()
+			return ns:GetElementBackgroundAlpha(storageUnit, info.key)
 		end, function(value)
-			ns:SetElementBackgroundAlpha(storageUnit, info.key, value / ALPHA_PERCENT_MAX)
+			ns:SetElementBackgroundAlpha(storageUnit, info.key, value)
 		end)
 	end
 
 	if ns:HasElementWidth(info.key) then
-		row = AddSliderRow(body, row, "Max width (0 = unlimited)", TEXT_WIDTH_MIN, TEXT_WIDTH_MAX, function()
+		row = AddSliderRow(body, row, "Max width (0 = unlimited)", 0, 300, function()
 			return ns:GetElementWidth(storageUnit, info.key)
 		end, function(value)
 			ns:SetElementWidth(storageUnit, info.key, value)
@@ -1226,24 +1188,10 @@ local function BuildElementPage(body, unit, info)
 
 	ReflowBody(body)
 
-	if unit == ALL_KEY or not multiUnit then
-		return
-	end
-
-	local last = #body.controls
-
-	body.refreshers[#body.refreshers + 1] = function()
-		local enabled = not ns:IsElementLinked(unit, info.key)
-
-		for index = first, last do
-			body.controls[index].locked = not enabled
-			ApplyRowState(body.controls[index])
-		end
-	end
+	LockLinkedRows(body, first, unit, info.key)
 end
 
 local PREDICTION_SECTION = ns.PREDICTION_SECTION
-local PREDICTION_TAB_WIDTH = 640
 
 local PREDICTION_DESCRIPTION = "Incoming healing and absorbs are drawn inside the health bar. An "
 	.. "amount that does not fit is marked at the bar's edge rather than drawn past it."
@@ -1257,7 +1205,7 @@ local PREDICTION_LABELS = {
 }
 
 local function AddDescriptionRow(body, previous, text)
-	local description = ns:CreateDescription(body, PREDICTION_TAB_WIDTH - LABEL_INSET, text)
+	local description = ns:CreateDescription(body, PAGE_WIDTH - LABEL_INSET, text)
 	local row = CreateRow(body, previous, nil, description:GetHeight())
 
 	description:SetParent(row)
@@ -1279,43 +1227,17 @@ end
 local function AddPredictionRows(body, previous, unit, element)
 	local row = AddHeaderRow(body, previous, PREDICTION_LABELS[element])
 
-	row = AddToggleRow(body, row, "Show", function()
-		return ns:IsElementShown(unit, element)
-	end, function(value)
-		ns:SetElementShown(unit, element, value)
-	end)
+	row = AddShownRow(body, row, "Show", unit, element)
+	row = AddElementColorRow(body, row, "Color", unit, element)
 
-	row = AddColorRow(body, row, "Color", function()
-		return ns:GetElementColor(unit, element)
-	end, function(r, g, b)
-		ns:SetElementColor(unit, element, r, g, b)
-	end)
-
-	return AddSliderRow(body, row, "Opacity", 0, ALPHA_PERCENT_MAX, function()
-		return Round(ns:GetElementAlpha(unit, element) * ALPHA_PERCENT_MAX)
-	end, function(value)
-		ns:SetElementAlpha(unit, element, value / ALPHA_PERCENT_MAX)
-	end)
+	return AddElementOpacityRow(body, row, "Opacity", unit, element)
 end
 
 local function BuildPredictionPage(body, unit)
-	local units = ns:GetElementUnits(PREDICTION_SECTION)
-	local multiUnit = #units > 1
 	local storageUnit = StorageUnit(unit, PREDICTION_SECTION)
 	local row = AddDescriptionRow(body, nil, PREDICTION_DESCRIPTION)
 
-	if unit == ALL_KEY then
-		if multiUnit then
-			row = AddLinkRow(body, row, PREDICTION_SECTION, units)
-		end
-	elseif multiUnit then
-		row = AddToggleRow(body, row, "Use All units settings", function()
-			return ns:IsElementLinked(unit, PREDICTION_SECTION)
-		end, function(value)
-			ns:SetElementLinked({ unit }, PREDICTION_SECTION, value)
-			ns:RefreshOptionsWindow()
-		end)
-	end
+	row = AddUnitLinkRow(body, row, unit, PREDICTION_SECTION)
 
 	local first = #body.controls + 1
 
@@ -1323,24 +1245,8 @@ local function BuildPredictionPage(body, unit)
 		row = AddPredictionRows(body, row, storageUnit, element)
 	end
 
-	if unit == ALL_KEY or not multiUnit then
-		return
-	end
-
-	local last = #body.controls
-
-	body.refreshers[#body.refreshers + 1] = function()
-		local enabled = not ns:IsElementLinked(unit, PREDICTION_SECTION)
-
-		for index = first, last do
-			body.controls[index].locked = not enabled
-			ApplyRowState(body.controls[index])
-		end
-	end
+	LockLinkedRows(body, first, unit, PREDICTION_SECTION)
 end
-
-local CUSTOM_TEXT_TAB_WIDTH = 640
-local DELETE_CUSTOM_TEXT_POPUP = "OUF_MANIA_DELETE_CUSTOM_TEXT"
 
 local function CustomTextEntries()
 	local entries = {
@@ -1373,6 +1279,14 @@ local function GateMouseWheel(scroll)
 	end)
 end
 
+local function FitBody(body)
+	body:SetHeight(body.contentHeight)
+
+	if body.container then
+		UpdateScrollBar(body.container.scroll, body.container.scrollBar, body)
+	end
+end
+
 function ReflowBody(body)
 	local previous
 	local shown
@@ -1395,18 +1309,14 @@ function ReflowBody(body)
 		end
 	end
 
-	body:SetHeight(body.contentHeight)
-
-	if body.container then
-		UpdateScrollBar(body.container.scroll, body.container.scrollBar, body)
-	end
+	FitBody(body)
 end
 
 function UpdateScrollBar(scroll, scrollBar, content)
 	local viewport = scroll:GetHeight()
 	local overflow = content:GetHeight() - viewport
 
-	if overflow <= SCROLL_TOLERANCE then
+	if overflow <= 1 then
 		content:SetHeight(viewport)
 		scroll:SetVerticalScroll(0)
 		overflow = 0
@@ -1432,10 +1342,7 @@ local function BuildCustomTextPage(body, unit)
 		local fields = body.fieldsByKey[key]
 
 		if not fields then
-			fields = CreateFrame("Frame", nil, body)
-			fields.refreshers = {}
-			fields.controls = {}
-			fields.contentHeight = 0
+			fields = CreateBody(body)
 			fields:SetPoint("TOPLEFT", body.strip, "BOTTOMLEFT", 0, -PAGE_GAP)
 			fields:SetPoint("RIGHT", body, "RIGHT", 0, 0)
 
@@ -1453,11 +1360,7 @@ local function BuildCustomTextPage(body, unit)
 		RefreshPage({ content = fields })
 
 		body.contentHeight = body.strip:GetHeight() + PAGE_GAP + fields.contentHeight
-		body:SetHeight(body.contentHeight)
-
-		if body.container then
-			UpdateScrollBar(body.container.scroll, body.container.scrollBar, body)
-		end
+		FitBody(body)
 	end
 
 	function body:Resync()
@@ -1518,18 +1421,16 @@ local function BuildCustomTextPage(body, unit)
 	end
 
 	local function DeleteText(key)
-		StaticPopup_Show(DELETE_CUSTOM_TEXT_POPUP, CustomTextLabel(key), nil, function()
+		StaticPopup_Show(DELETE_POPUP, CustomTextLabel(key), nil, function()
 			DoDeleteText(key)
 		end)
 	end
 
-	body.strip = ns:CreateEditableTabStrip(body, CUSTOM_TEXT_TAB_WIDTH, SelectText, CreateText, RenameText, DeleteText)
+	body.strip = ns:CreateEditableTabStrip(body, PAGE_WIDTH, SelectText, CreateText, RenameText, DeleteText)
 	body.strip:SetPoint("TOPLEFT", body, "TOPLEFT", 0, 0)
 
 	body.refreshers[1] = function()
-		for _, Refresh in ipairs(body.fields.refreshers) do
-			Refresh()
-		end
+		RefreshRows(body.fields)
 	end
 
 	body.strip:SetEntries(CustomTextEntries(), body.selectedTextKey)
@@ -1537,10 +1438,6 @@ local function BuildCustomTextPage(body, unit)
 end
 
 local PRIORITY_SECTION = ns.PRIORITY_SECTION
-local PRIORITY_TAB_WIDTH = 640
-local STEPPER_GAP = 4
-local PRIORITY_LIST_WIDTH = TAG_BUTTON_RIGHT
-local DELETE_PRIORITY_GROUP_POPUP = "OUF_MANIA_DELETE_PRIORITY_GROUP"
 local PRIORITY_DESCRIPTION = "Only one indicator in a group is shown at a time. The one highest in "
 	.. "the list wins, and the rest stay hidden while it is visible. Groups themselves are shared "
 	.. "by every unit, but which indicators are in them, and in what order, is set per unit."
@@ -1564,20 +1461,10 @@ local function PriorityGroupLabel(key)
 end
 
 local function ResyncPriorityPages()
-	local page
-
-	for _, info in ipairs(UNITS) do
-		page = pages[info.key .. "/" .. PRIORITY_SECTION]
-
-		if page and page.built then
-			page.content:Resync()
-		end
-	end
+	ResyncPages(PRIORITY_SECTION)
 end
 
 local function BuildPriorityPage(body, unit)
-	local units = ns:GetElementUnits(PRIORITY_SECTION)
-	local multiUnit = #units > 1
 	local groups = ns:GetPriorityGroups()
 
 	body.selectedGroupKey = body.selectedGroupKey or (groups[1] and groups[1].key)
@@ -1629,11 +1516,7 @@ local function BuildPriorityPage(body, unit)
 				+ PAGE_GAP + body.list:GetHeight()
 		end
 
-		body:SetHeight(body.contentHeight)
-
-		if body.container then
-			UpdateScrollBar(body.container.scroll, body.container.scrollBar, body)
-		end
+		FitBody(body)
 	end
 
 	local function SelectGroup(key)
@@ -1672,45 +1555,27 @@ local function BuildPriorityPage(body, unit)
 	end
 
 	local function DeleteGroup(key)
-		StaticPopup_Show(DELETE_PRIORITY_GROUP_POPUP, PriorityGroupLabel(key), nil, function()
+		StaticPopup_Show(DELETE_POPUP, PriorityGroupLabel(key), nil, function()
 			DoDeleteGroup(key)
 		end)
 	end
 
-	body.description = ns:CreateDescription(body, PRIORITY_TAB_WIDTH - LABEL_INSET, PRIORITY_DESCRIPTION)
+	body.description = ns:CreateDescription(body, PAGE_WIDTH - LABEL_INSET, PRIORITY_DESCRIPTION)
 	body.description:SetPoint("TOPLEFT", body, "TOPLEFT", LABEL_INSET, 0)
 
-	body.strip = ns:CreateEditableTabStrip(body, PRIORITY_TAB_WIDTH, SelectGroup, CreateGroup, RenameGroup, DeleteGroup)
+	body.strip = ns:CreateEditableTabStrip(body, PAGE_WIDTH, SelectGroup, CreateGroup, RenameGroup, DeleteGroup)
 	body.strip:SetPoint("TOPLEFT", body.description, "BOTTOMLEFT", -LABEL_INSET, -PAGE_GAP)
 
-	local links = CreateFrame("Frame", nil, body)
-	links.refreshers = {}
-	links.controls = {}
-	links.contentHeight = 0
+	local links = CreateBody(body)
 	links:SetPoint("TOPLEFT", body.strip, "BOTTOMLEFT", 0, -PAGE_GAP)
 	links:SetPoint("RIGHT", body, "RIGHT", 0, 0)
 	body.links = links
 
-	if unit == ALL_KEY then
-		if multiUnit then
-			AddLinkRow(links, nil, PRIORITY_SECTION, units)
-		end
-	elseif multiUnit then
-		AddToggleRow(links, nil, "Use All units settings", function()
-			return ns:IsElementLinked(unit, PRIORITY_SECTION)
-		end, function(value)
-			ns:SetElementLinked({ unit }, PRIORITY_SECTION, value)
-			ResyncPriorityPages()
-			ns:RefreshOptionsWindow()
-		end)
-	end
+	AddUnitLinkRow(links, nil, unit, PRIORITY_SECTION, ResyncPriorityPages)
 
 	links:SetHeight(links.contentHeight)
 
-	local members = CreateFrame("Frame", nil, body)
-	members.refreshers = {}
-	members.controls = {}
-	members.contentHeight = 0
+	local members = CreateBody(body)
 	members:SetPoint("TOPLEFT", links, "BOTTOMLEFT", 0, -PAGE_GAP)
 	members:SetPoint("RIGHT", body, "RIGHT", 0, 0)
 	body.members = members
@@ -1745,11 +1610,11 @@ local function BuildPriorityPage(body, unit)
 	addButton:SetPoint("RIGHT", addRow, "LEFT", TAG_BUTTON_RIGHT, 0)
 
 	addDropdown:ClearAllPoints()
-	addDropdown:SetPoint("RIGHT", addButton, "LEFT", -(TAG_BUTTON_OFFSET + STEPPER_GAP + addDropdown.IncrementButton:GetWidth()), 0)
+	addDropdown:SetPoint("RIGHT", addButton, "LEFT", -(TAG_BUTTON_OFFSET + 4 + addDropdown.IncrementButton:GetWidth()), 0)
 
 	members:SetHeight(members.contentHeight)
 
-	body.list = ns:CreateOrderedList(body, PRIORITY_LIST_WIDTH, function(key, delta)
+	body.list = ns:CreateOrderedList(body, TAG_BUTTON_RIGHT, function(key, delta)
 		ns:MovePriorityMember(unit, body.selectedGroupKey, key, delta)
 		ResyncPriorityPages()
 	end, function(key)
@@ -1779,13 +1644,9 @@ local function BuildPriorityPage(body, unit)
 		addButton:SetEnabled(editable and body.pendingElement ~= nil)
 		body.list:SetEnabled(editable)
 
-		for _, Refresh in ipairs(links.refreshers) do
-			Refresh()
-		end
+		RefreshRows(links)
 
-		for _, Refresh in ipairs(members.refreshers) do
-			Refresh()
-		end
+		RefreshRows(members)
 	end
 
 	body.strip:SetEntries(groups, body.selectedGroupKey)
@@ -1793,65 +1654,12 @@ local function BuildPriorityPage(body, unit)
 end
 
 local AURA_SECTION = ns.AURA_SECTION
-local AURA_TAB_WIDTH = 640
-local AURA_COUNT_MAX = 40
-local AURA_SPACING_MAX = 20
-local AURA_BAR_HEIGHT_MAX = 10
-local DELETE_AURA_GROUP_POPUP = "OUF_MANIA_DELETE_AURA_GROUP"
 local AURA_FRAME = ""
 local AURA_LOCKED_NOTICE = "Some settings are locked while aura information is restricted, "
 	.. "such as in combat or encounters."
 
-local AURA_TYPES = {
-	{ value = "HELPFUL", label = "Buffs" },
-	{ value = "HARMFUL", label = "Debuffs" },
-}
-
-local AURA_FILTER_MODES = {
-	{ value = "only", label = "Show" },
-	{ value = "exclude", label = "Hide" },
-}
-
-local AURA_AXES = {
-	{ value = false, label = "Horizontal" },
-	{ value = true, label = "Vertical" },
-}
-
-local AURA_SORTS = {
-	{ value = AuraContainerSortMethod.Default, label = "Default" },
-	{ value = AuraContainerSortMethod.Expiration, label = "Time left" },
-	{ value = AuraContainerSortMethod.Name, label = "Name" },
-	{ value = AuraContainerSortMethod.UnitFrameDebuff, label = "Debuff priority" },
-	{ value = AuraContainerSortMethod.BigDefensive, label = "Big defensives first" },
-	{ value = AuraContainerSortMethod.AuraInstanceIDOnly, label = "Application order" },
-}
-
-local AURA_BARS = {
-	{ value = "off", label = "Off" },
-	{ value = "bottom", label = "Bottom" },
-	{ value = "top", label = "Top" },
-}
-
-local AURA_BAR_COLORS = {
-	{ value = "custom", label = "Custom color" },
-	{ value = "dispel", label = "Spell type" },
-}
-
-local AURA_DIRECTIONS = {
-	{ value = false, label = "Normal" },
-	{ value = true, label = "Reverse" },
-}
-
 local function ResyncAuraPages()
-	local page
-
-	for _, info in ipairs(UNITS) do
-		page = pages[info.key .. "/" .. AURA_SECTION]
-
-		if page and page.built then
-			page.content:Resync()
-		end
-	end
+	ResyncPages(AURA_SECTION)
 end
 
 local function AddButtonRow(body, previous, label, options, GetValue, SetValue, CreateButton)
@@ -1943,7 +1751,7 @@ local function BuildAuraFields(fields, unit, key, Reflow, Rebuild)
 	end
 
 	from = #fields.controls + 1
-	row = AddDropdownRow(fields, row, "Type", AURA_TYPES, Get("type"), function(value)
+	row = AddDropdownRow(fields, row, "Type", ns.AURA_TYPES, Get("type"), function(value)
 		ns:SetAuraValue(unit, key, "type", value)
 		UpdateFilterText()
 		Reflow()
@@ -1952,7 +1760,7 @@ local function BuildAuraFields(fields, unit, key, Reflow, Rebuild)
 
 	for _, info in ipairs(ns.AURA_FILTERS) do
 		if ns:GetAuraFilter(unit, key, info.token) then
-			row = AddButtonRow(fields, row, info.label, AURA_FILTER_MODES, function()
+			row = AddButtonRow(fields, row, info.label, ns.AURA_FILTER_MODES, function()
 				return ns:GetAuraFilter(unit, key, info.token)
 			end, function(mode)
 				ns:SetAuraFilter(unit, key, info.token, mode)
@@ -2028,16 +1836,16 @@ local function BuildAuraFields(fields, unit, key, Reflow, Rebuild)
 	end)
 	TagShownRows(fields, from, IsDetached)
 
-	row = AddDropdownRow(fields, row, "Direction", AURA_AXES, Get("vertical"), Set("vertical"))
+	row = AddDropdownRow(fields, row, "Direction", ns.AURA_AXES, Get("vertical"), Set("vertical"))
 	from = #fields.controls + 1
 	row = AddSliderRow(fields, row, "Icon size", ICON_SIZE_MIN, SIZE_MAX, Get("size"), Set("size"))
 	TagRestrictedRows(fields, from)
-	row = AddSliderRow(fields, row, "Max icons", 1, AURA_COUNT_MAX, Get("max"), Set("max"))
-	row = AddSliderRow(fields, row, "Icons per row", 1, AURA_COUNT_MAX, Get("perRow"), Set("perRow"))
-	row = AddSliderRow(fields, row, "Spacing", 0, AURA_SPACING_MAX, Get("spacing"), Set("spacing"))
-	row = AddSliderRow(fields, row, "Row spacing", 0, AURA_SPACING_MAX, Get("rowSpacing"), Set("rowSpacing"))
-	row = AddDropdownRow(fields, row, "Sort by", AURA_SORTS, Get("sort"), Set("sort"))
-	row = AddDropdownRow(fields, row, "Sort direction", AURA_DIRECTIONS, Get("reverse"), Set("reverse"))
+	row = AddSliderRow(fields, row, "Max icons", 1, 40, Get("max"), Set("max"))
+	row = AddSliderRow(fields, row, "Icons per row", 1, 40, Get("perRow"), Set("perRow"))
+	row = AddSliderRow(fields, row, "Spacing", 0, 20, Get("spacing"), Set("spacing"))
+	row = AddSliderRow(fields, row, "Row spacing", 0, 20, Get("rowSpacing"), Set("rowSpacing"))
+	row = AddDropdownRow(fields, row, "Sort by", ns.AURA_SORTS, Get("sort"), Set("sort"))
+	row = AddDropdownRow(fields, row, "Sort direction", ns.AURA_DIRECTIONS, Get("reverse"), Set("reverse"))
 
 	row = RegisterControl(fields, AddHeaderRow(fields, row, "Icon"))
 	local iconFrom = #fields.controls + 1
@@ -2057,15 +1865,15 @@ local function BuildAuraFields(fields, unit, key, Reflow, Rebuild)
 		local edge = ns:GetAuraValue(unit, key, "edge")
 		return ns:GetAuraValue(unit, key, "cooldown") and edge ~= "off" and edge ~= "default"
 	end)
-	row = AddDropdownRow(fields, row, "Duration bar", AURA_BARS, Get("bar"), Set("bar", true))
+	row = AddDropdownRow(fields, row, "Duration bar", ns.AURA_BARS, Get("bar"), Set("bar", true))
 
 	local function HasBar()
 		return ns:GetAuraValue(unit, key, "bar") ~= "off"
 	end
 
 	from = #fields.controls + 1
-	row = AddSliderRow(fields, row, "Duration bar height", 1, AURA_BAR_HEIGHT_MAX, Get("barHeight"), Set("barHeight"))
-	row = AddDropdownRow(fields, row, "Duration bar color", AURA_BAR_COLORS, Get("barColorMode"), Set("barColorMode", true))
+	row = AddSliderRow(fields, row, "Duration bar height", 1, 10, Get("barHeight"), Set("barHeight"))
+	row = AddDropdownRow(fields, row, "Duration bar color", ns.AURA_BAR_COLORS, Get("barColorMode"), Set("barColorMode", true))
 	TagShownRows(fields, from, HasBar)
 
 	from = #fields.controls + 1
@@ -2101,8 +1909,6 @@ local function BuildAuraFields(fields, unit, key, Reflow, Rebuild)
 end
 
 local function BuildAurasPage(body, unit)
-	local units = ns:GetElementUnits(AURA_SECTION)
-	local multiUnit = #units > 1
 	local storageUnit = StorageUnit(unit, AURA_SECTION)
 	local Layout, ShowFields
 
@@ -2176,11 +1982,7 @@ local function BuildAurasPage(body, unit)
 
 		body.contentHeight = noticeHeight + body.links:GetHeight() + PAGE_GAP + body.strip:GetHeight()
 			+ PAGE_GAP + fieldsHeight + body.footer:GetHeight()
-		body:SetHeight(body.contentHeight)
-
-		if body.container then
-			UpdateScrollBar(body.container.scroll, body.container.scrollBar, body)
-		end
+		FitBody(body)
 	end
 
 	function ShowFields()
@@ -2188,10 +1990,7 @@ local function BuildAurasPage(body, unit)
 		local fields = key and body.fieldsByKey[key]
 
 		if key and not fields then
-			fields = CreateFrame("Frame", nil, body)
-			fields.refreshers = {}
-			fields.controls = {}
-			fields.contentHeight = 0
+			fields = CreateBody(body)
 			fields:SetPoint("TOPLEFT", body.strip, "BOTTOMLEFT", 0, -PAGE_GAP)
 			fields:SetPoint("RIGHT", body, "RIGHT", 0, 0)
 
@@ -2232,7 +2031,7 @@ local function BuildAurasPage(body, unit)
 	end
 
 	local function DeleteGroup(key)
-		StaticPopup_Show(DELETE_AURA_GROUP_POPUP, ns:GetAuraGroupLabel(unit, key), nil, function()
+		StaticPopup_Show(DELETE_POPUP, ns:GetAuraGroupLabel(unit, key), nil, function()
 			ns:RemoveAuraGroup(unit, key)
 			ResyncAuraPages()
 		end)
@@ -2245,58 +2044,34 @@ local function BuildAurasPage(body, unit)
 	notice:SetText(AURA_LOCKED_NOTICE)
 	body.notice = notice
 
-	local links = CreateFrame("Frame", nil, body)
-	links.refreshers = {}
-	links.controls = {}
-	links.contentHeight = 0
+	local links = CreateBody(body)
 	body.links = links
 
-	local row
-
-	if unit == ALL_KEY then
-		if multiUnit then
-			row = AddLinkRow(links, nil, AURA_SECTION, units)
-		end
-	elseif multiUnit then
-		row = AddToggleRow(links, nil, "Use All units settings", function()
-			return ns:IsElementLinked(unit, AURA_SECTION)
-		end, function(value)
-			ns:SetElementLinked({ unit }, AURA_SECTION, value)
-			ns:DeferMethod(ns, "UpdateAuras")
-			ResyncAuraPages()
-			ns:RefreshOptionsWindow()
-		end)
+	local function OnLinkChanged()
+		ns:DeferMethod(ns, "UpdateAuras")
+		ResyncAuraPages()
 	end
+
+	local row = AddUnitLinkRow(links, nil, unit, AURA_SECTION, OnLinkChanged)
 
 	local swapFrom = #links.controls + 1
 
 	TagRestrictedRows(links, 1)
 
-	AddToggleRow(links, row, "Debuffs first on hostile units", function()
-		return ns:IsElementShown(storageUnit, ns.AURA_SWAP_KEY)
-	end, function(value)
-		ns:SetElementShown(storageUnit, ns.AURA_SWAP_KEY, value)
-	end)
+	AddShownRow(links, row, "Debuffs first on hostile units", storageUnit, ns.AURA_SWAP_KEY)
 
 	links:SetHeight(links.contentHeight)
 
-	body.strip = ns:CreateEditableTabStrip(body, AURA_TAB_WIDTH, SelectGroup, CreateGroup, RenameGroup, DeleteGroup)
+	body.strip = ns:CreateEditableTabStrip(body, PAGE_WIDTH, SelectGroup, CreateGroup, RenameGroup, DeleteGroup)
 	body.strip:SetPoint("TOPLEFT", links, "BOTTOMLEFT", 0, -PAGE_GAP)
 
-	local footer = CreateFrame("Frame", nil, body)
-	footer.refreshers = {}
-	footer.controls = {}
-	footer.contentHeight = 0
+	local footer = CreateBody(body)
 	body.footer = footer
 
 	row = AddHeaderRow(footer, nil, "Text")
 	row = AddFontRows(footer, row, storageUnit, ns.AURA_COUNT_KEY, "stack ")
 	row = AddFontRows(footer, row, storageUnit, ns.AURA_DURATION_KEY, "duration ")
-	AddToggleRow(footer, row, "Scale duration with icon size", function()
-		return ns:IsElementShown(storageUnit, ns.AURA_DURATION_SCALE_KEY)
-	end, function(value)
-		ns:SetElementShown(storageUnit, ns.AURA_DURATION_SCALE_KEY, value)
-	end)
+	AddShownRow(footer, row, "Scale duration with icon size", storageUnit, ns.AURA_DURATION_SCALE_KEY)
 	TagRestrictedRows(footer, 1)
 	footer:SetHeight(footer.contentHeight)
 
@@ -2317,9 +2092,7 @@ local function BuildAurasPage(body, unit)
 
 	body.refreshers[#body.refreshers + 1] = function()
 		for _, section in ipairs({ links, footer, body.fields }) do
-			for _, Refresh in ipairs(section.refreshers) do
-				Refresh()
-			end
+			RefreshRows(section)
 		end
 
 		LockRows(links, swapFrom)
@@ -2345,18 +2118,15 @@ local function CreatePage(parent)
 
 	local scroll = CreateFrame("ScrollFrame", nil, container)
 	scroll:SetPoint("TOPLEFT", container, "TOPLEFT", 0, 0)
-	scroll:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -SCROLL_BAR_INSET, 0)
+	scroll:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -22, 0)
 	scroll:EnableMouseWheel(true)
 
 	local scrollBar = CreateFrame("EventFrame", nil, container, "MinimalScrollBar")
-	scrollBar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", SCROLL_BAR_GAP, 0)
-	scrollBar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", SCROLL_BAR_GAP, 0)
+	scrollBar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 8, 0)
+	scrollBar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 8, 0)
 
-	local content = CreateFrame("Frame", nil, scroll)
+	local content = CreateBody(scroll)
 	content:SetSize(1, 1)
-	content.refreshers = {}
-	content.controls = {}
-	content.contentHeight = 0
 	scroll:SetScrollChild(content)
 
 	scroll:SetScript("OnSizeChanged", function(_, width)
@@ -2374,7 +2144,7 @@ local function CreatePage(parent)
 	return container
 end
 
-local function ShowPage(unit, section, Build)
+local function ShowPage(unit, section, Build, info)
 	local pageKey = unit .. "/" .. section
 	local page = pages[pageKey]
 
@@ -2385,7 +2155,7 @@ local function ShowPage(unit, section, Build)
 
 	if not page.built then
 		page.built = true
-		Build(page.content)
+		Build(page.content, unit, info)
 		page.content:SetHeight(page.content.contentHeight)
 	end
 
@@ -2396,6 +2166,13 @@ local function ShowPage(unit, section, Build)
 	RefreshPage(page)
 	UpdateScrollBar(page.scroll, page.scrollBar, page.content)
 end
+
+local PAGE_BUILDERS = {
+	[CUSTOM_TEXT_SECTION] = BuildCustomTextPage,
+	[PREDICTION_SECTION] = BuildPredictionPage,
+	[PRIORITY_SECTION] = BuildPriorityPage,
+	[AURA_SECTION] = BuildAurasPage,
+}
 
 local function SelectSection(index)
 	local unit = UNITS[unitIndex]
@@ -2411,32 +2188,10 @@ local function SelectSection(index)
 
 	header.Title:SetText(buttons[index].Label:GetText())
 
-	if unit.key == ALL_KEY and not element then
-		ShowPage(unit.key, FRAME_SECTION, BuildGeneralPage)
-	elseif not element then
-		ShowPage(unit.key, FRAME_SECTION, function(body)
-			BuildFramePage(body, unit.key)
-		end)
-	elseif element.custom then
-		ShowPage(unit.key, element.key, function(body)
-			BuildCustomTextPage(body, unit.key)
-		end)
-	elseif element.prediction then
-		ShowPage(unit.key, element.key, function(body)
-			BuildPredictionPage(body, unit.key)
-		end)
-	elseif element.priority then
-		ShowPage(unit.key, element.key, function(body)
-			BuildPriorityPage(body, unit.key)
-		end)
-	elseif element.auras then
-		ShowPage(unit.key, element.key, function(body)
-			BuildAurasPage(body, unit.key)
-		end)
+	if not element then
+		ShowPage(unit.key, "frame", unit.key == ALL_KEY and BuildGeneralPage or BuildFramePage)
 	else
-		ShowPage(unit.key, element.key, function(body)
-			BuildElementPage(body, unit.key, element)
-		end)
+		ShowPage(unit.key, element.key, PAGE_BUILDERS[element.key] or BuildElementPage, element)
 	end
 end
 
@@ -2455,7 +2210,7 @@ end
 
 local function ListLabel(unit, entry)
 	if entry.element and unit ~= ALL_KEY and ns:IsElementLinked(unit, entry.element.key) then
-		return entry.label .. LINKED_MARKER
+		return entry.label .. " *"
 	end
 
 	return entry.label
@@ -2476,7 +2231,7 @@ local function BuildList()
 	local entries = {}
 
 	if unit.key == ALL_KEY then
-		entries[1] = { label = GENERAL_LABEL }
+		entries[1] = { label = "General" }
 
 		for _, info in ipairs(ELEMENTS) do
 			entries[#entries + 1] = { label = info.label, element = info }
@@ -2560,8 +2315,6 @@ local function ResetGeneral()
 	db.pvpIcon = nil
 end
 
-local RESYNC_SECTIONS = { CUSTOM_TEXT_SECTION, PRIORITY_SECTION, AURA_SECTION }
-
 local function ResetAll()
 	local needsReload
 
@@ -2577,16 +2330,8 @@ local function ResetAll()
 	ns.db.units = {}
 	ns:ResetPriorityGroups()
 
-	local page
-
-	for _, info in ipairs(UNITS) do
-		for _, section in ipairs(RESYNC_SECTIONS) do
-			page = pages[info.key .. "/" .. section]
-
-			if page and page.built then
-				page.content:Resync()
-			end
-		end
+	for _, section in ipairs({ CUSTOM_TEXT_SECTION, PRIORITY_SECTION, AURA_SECTION }) do
+		ResyncPages(section)
 	end
 
 	ApplyChanges(needsReload)
@@ -2597,6 +2342,28 @@ local function SelectedTextKey(unit)
 	return page and page.content.selectedTextKey
 end
 
+local SECTION_RESETS = {
+	quest = function()
+		ns.db.questIcon = nil
+	end,
+	grouprole = function()
+		ns.db.roleIcon = nil
+	end,
+	pvp = function()
+		ns.db.pvpIcon = nil
+	end,
+	castbar = ResetCastbarStyles,
+	[PRIORITY_SECTION] = function(unit, storageUnit)
+		ns:StoreUnit(storageUnit, "groups", nil)
+		ns:ResetPriorityMembers(storageUnit)
+		ResyncPage(unit, PRIORITY_SECTION)
+	end,
+	[AURA_SECTION] = function(_, storageUnit)
+		ns:StoreUnit(storageUnit, "auras", nil)
+		ResyncAuraPages()
+	end,
+}
+
 local function ResetPage()
 	local unit = UNITS[unitIndex]
 	local storageUnit = unit.key
@@ -2604,7 +2371,7 @@ local function ResetPage()
 	local db = ns.db
 	local elementKey = selectedElement and selectedElement.key
 
-	if selectedElement and selectedElement.custom then
+	if selectedElement and elementKey == CUSTOM_TEXT_SECTION then
 		elementKey = SelectedTextKey(unit) or elementKey
 	end
 
@@ -2629,32 +2396,8 @@ local function ResetPage()
 			end
 		end
 
-		if elementKey == "quest" then
-			db.questIcon = nil
-		elseif elementKey == "grouprole" then
-			db.roleIcon = nil
-		elseif elementKey == "pvp" then
-			db.pvpIcon = nil
-		elseif elementKey == "castbar" then
-			ResetCastbarStyles()
-		elseif elementKey == PRIORITY_SECTION then
-			if stored then
-				stored.groups = nil
-			end
-
-			ns:ResetPriorityMembers(storageUnit)
-
-			local page = pages[unit.key .. "/" .. PRIORITY_SECTION]
-
-			if page and page.built then
-				page.content:Resync()
-			end
-		elseif elementKey == AURA_SECTION then
-			if stored then
-				stored.auras = nil
-			end
-
-			ResyncAuraPages()
+		if SECTION_RESETS[elementKey] then
+			SECTION_RESETS[elementKey](unit.key, storageUnit)
 		end
 	elseif unit.key == ALL_KEY then
 		ResetGeneral()
@@ -2691,31 +2434,7 @@ StaticPopupDialogs[DEFAULTS_POPUP] = {
 	hideOnEscape = true,
 }
 
-StaticPopupDialogs[DELETE_PRIORITY_GROUP_POPUP] = {
-	text = "Delete %s?",
-	button1 = DELETE or "Delete",
-	button2 = CANCEL,
-	OnAccept = function(self)
-		self.data()
-	end,
-	timeout = 0,
-	whileDead = true,
-	hideOnEscape = true,
-}
-
-StaticPopupDialogs[DELETE_AURA_GROUP_POPUP] = {
-	text = "Delete %s?",
-	button1 = DELETE or "Delete",
-	button2 = CANCEL,
-	OnAccept = function(self)
-		self.data()
-	end,
-	timeout = 0,
-	whileDead = true,
-	hideOnEscape = true,
-}
-
-StaticPopupDialogs[DELETE_CUSTOM_TEXT_POPUP] = {
+StaticPopupDialogs[DELETE_POPUP] = {
 	text = "Delete %s?",
 	button1 = DELETE or "Delete",
 	button2 = CANCEL,
@@ -2729,7 +2448,7 @@ StaticPopupDialogs[DELETE_CUSTOM_TEXT_POPUP] = {
 
 local function BuildWindow()
 	local frame = CreateFrame("Frame", WINDOW_NAME, UIParent, "DefaultPanelFlatTemplate")
-	ns:SetSize(frame, WINDOW_WIDTH, WINDOW_HEIGHT)
+	ns:SetSize(frame, 920, 532)
 	ns:SetPoint(frame, "CENTER", UIParent, "CENTER", 0, 0)
 	frame:SetFrameStrata("HIGH")
 	frame:SetToplevel(true)
@@ -2752,8 +2471,8 @@ local function BuildWindow()
 
 	local titleClose = CreateFrame("Button", nil, frame, "UIPanelCloseButtonDefaultAnchors")
 
-	local inner = ns:CreateTabContainer(frame, INNER_HEIGHT)
-	inner:SetPoint("TOPLEFT", frame, "TOPLEFT", INNER_X, -INNER_Y)
+	local inner = ns:CreateTabContainer(frame, 454)
+	inner:SetPoint("TOPLEFT", frame, "TOPLEFT", 17, -64)
 
 	local labels = {}
 
@@ -2765,16 +2484,16 @@ local function BuildWindow()
 		unitIndex = index
 		BuildList()
 	end)
-	tabs:SetPoint("TOPLEFT", frame, "TOPLEFT", TAB_X, -TAB_Y)
+	tabs:SetPoint("TOPLEFT", frame, "TOPLEFT", 32, -27)
 
 	listScroll = CreateFrame("ScrollFrame", nil, frame)
 	ns:SetSize(listScroll, LIST_WIDTH, LIST_HEIGHT)
-	ns:SetPoint(listScroll, "TOPLEFT", frame, "TOPLEFT", LIST_X, -LIST_Y)
+	ns:SetPoint(listScroll, "TOPLEFT", frame, "TOPLEFT", 18, -76)
 	listScroll:EnableMouseWheel(true)
 
 	listScrollBar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
-	listScrollBar:SetPoint("TOPLEFT", listScroll, "TOPRIGHT", -LIST_BAR_INSET, 0)
-	listScrollBar:SetPoint("BOTTOMLEFT", listScroll, "BOTTOMRIGHT", -LIST_BAR_INSET, 0)
+	listScrollBar:SetPoint("TOPLEFT", listScroll, "TOPRIGHT", -14, 0)
+	listScrollBar:SetPoint("BOTTOMLEFT", listScroll, "BOTTOMRIGHT", -14, 0)
 
 	list = CreateFrame("Frame", nil, listScroll)
 	ns:SetSize(list, LIST_WIDTH, LIST_HEIGHT)
@@ -2784,9 +2503,9 @@ local function BuildWindow()
 	GateMouseWheel(listScroll)
 
 	content = CreateFrame("Frame", nil, frame)
-	content:SetPoint("TOPLEFT", listScroll, "TOPRIGHT", CONTENT_GAP, 0)
-	content:SetPoint("BOTTOMLEFT", listScroll, "BOTTOMRIGHT", CONTENT_GAP, 0)
-	content:SetPoint("RIGHT", frame, "RIGHT", CONTENT_RIGHT, 0)
+	content:SetPoint("TOPLEFT", listScroll, "TOPRIGHT", 16, 0)
+	content:SetPoint("BOTTOMLEFT", listScroll, "BOTTOMRIGHT", 16, 0)
+	content:SetPoint("RIGHT", frame, "RIGHT", -22, 0)
 
 	header = ns:CreateSettingsHeader(content)
 
@@ -2796,9 +2515,9 @@ local function BuildWindow()
 		StaticPopup_Show(DEFAULTS_POPUP)
 	end)
 
-	previewButton = ns:CreateButton(header, PREVIEW_SHOW, TogglePreview)
-	previewButton:SetSize(PREVIEW_WIDTH, BUTTON_HEIGHT)
-	previewButton:SetPoint("RIGHT", defaults, "LEFT", -HEADER_BUTTON_GAP, 0)
+	previewButton = ns:CreateButton(header, "Preview", TogglePreview)
+	previewButton:SetSize(110, BUTTON_HEIGHT)
+	previewButton:SetPoint("RIGHT", defaults, "LEFT", -6, 0)
 
 	table.insert(UISpecialFrames, WINDOW_NAME)
 
@@ -2824,7 +2543,7 @@ ns:RegisterSettings("oUF_ManiaDB", {
 		tooltip = "Opens the oUF_Mania options window.",
 		createControl = function(rowFrame)
 			local button = CreateFrame("Button", nil, rowFrame, "UIPanelButtonTemplate")
-			button:SetSize(LAUNCH_WIDTH, BUTTON_HEIGHT)
+			button:SetSize(200, BUTTON_HEIGHT)
 			button:SetText("Open oUF_Mania options")
 			button:SetScript("OnClick", function()
 				local skipTransitionBackToOpeningPanel = true

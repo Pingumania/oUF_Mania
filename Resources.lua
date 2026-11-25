@@ -21,14 +21,8 @@ local SLOT_ELEMENTS = {
 	[POWER_SLOT] = { "AdditionalPower" },
 }
 
-local function CreateBar(parent)
-	local bar = CreateFrame("StatusBar", nil, parent)
-	bar:SetStatusBarTexture(ns:GetTexture())
-	return bar
-end
-
 local function CreatePip(parent)
-	local pip = CreateBar(parent)
+	local pip = ns:CreateBar(parent)
 
 	local divider = pip:CreateTexture(nil, "OVERLAY")
 	divider:SetColorTexture(unpack(PIP_DIVIDER_COLOR))
@@ -143,7 +137,7 @@ local function BuildClassSlot(frame, holder)
 		return
 	end
 
-	local stagger = CreateBar(holder)
+	local stagger = ns:CreateBar(holder)
 	stagger:SetAllPoints(holder)
 	stagger.slotKey = CLASS_SLOT
 	stagger.smoothing = Enum.StatusBarInterpolation.ExponentialEaseOut
@@ -153,7 +147,7 @@ local function BuildClassSlot(frame, holder)
 end
 
 local function BuildPowerSlot(frame, holder)
-	local bar = CreateBar(holder)
+	local bar = ns:CreateBar(holder)
 	bar:SetAllPoints(holder)
 	bar.slotKey = POWER_SLOT
 	bar.frequentUpdates = true

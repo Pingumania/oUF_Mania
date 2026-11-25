@@ -9,7 +9,6 @@ local FONT_SIZE_MIN = 8
 local FONT_SIZE_MAX = 20
 
 local PREVIEW_UNIT = "player"
-local ICON_ZOOM = 0.08
 
 local SWING_TIMER_KEY = "swingtimer"
 local SWING_COMBAT_KEY = "swingtimerCombat"
@@ -288,7 +287,7 @@ local function CreateText(parent, justify, unit, key)
 	return text
 end
 
-local function CreateBar(parent)
+function ns:CreateBar(parent)
 	local bar = CreateFrame("StatusBar", nil, parent)
 	bar:SetStatusBarTexture(ns:GetTexture())
 	return bar
@@ -340,7 +339,7 @@ local function CreateSwingTimer(frame)
 	local bar, time
 
 	for _, key in ipairs(SWING_BAR_KEYS) do
-		bar = CreateBar(swingTimer)
+		bar = ns:CreateBar(swingTimer)
 		bar:SetFrameLevel(swingTimer:GetFrameLevel() + ns.FRAME_LEVEL.BAR)
 		bar:SetMinMaxValues(0, 1)
 		bar.box = CreateSwingBox(swingTimer)
@@ -449,7 +448,7 @@ local function ApplySwingTimerColors(frame)
 end
 
 local function CreatePredictionBar(health, level)
-	local bar = CreateBar(health)
+	local bar = ns:CreateBar(health)
 	bar:SetFrameLevel(health:GetParent():GetFrameLevel() + level)
 	bar:SetPoint("TOP", health, "TOP", 0, 0)
 	bar:SetPoint("BOTTOM", health, "BOTTOM", 0, 0)
@@ -680,16 +679,8 @@ function ns:SetSparkShown(shown)
 end
 
 local function ApplySparkStyle(spark, height)
-	local value = ns:GetSparkStyle()
-	local style = SPARK_STYLES[1]
+	local style = ns:FindOption(SPARK_STYLES, ns:GetSparkStyle()) or SPARK_STYLES[1]
 	local sparkHeight
-
-	for _, entry in ipairs(SPARK_STYLES) do
-		if entry.value == value then
-			style = entry
-			break
-		end
-	end
 
 	if style.atlas then
 		spark:SetAtlas(style.atlas)
@@ -728,15 +719,7 @@ function ns:SetShieldStyle(value)
 end
 
 local function ApplyShieldStyle(holder, shield, size)
-	local value = ns:GetShieldStyle()
-	local style = SHIELD_STYLES[1]
-
-	for _, entry in ipairs(SHIELD_STYLES) do
-		if entry.value == value then
-			style = entry
-			break
-		end
-	end
+	local style = ns:FindOption(SHIELD_STYLES, ns:GetShieldStyle()) or SHIELD_STYLES[1]
 
 	shield:SetTexture(SHIELD_MEDIA .. style.value, nil, nil, "TRILINEAR")
 	shield:SetTexCoord(0, style.width / style.canvas, 0, style.height / style.canvas)
@@ -1221,7 +1204,7 @@ local function Style(self, unit)
 		self.Range = { PostUpdate = RangePostUpdate }
 	end
 
-	local power = CreateBar(self)
+	local power = ns:CreateBar(self)
 	power:SetFrameLevel(self:GetFrameLevel() + ns.FRAME_LEVEL.BAR)
 	power.smoothing = SMOOTHING
 	power.frequentUpdates = unit == "player"
@@ -1233,13 +1216,13 @@ local function Style(self, unit)
 	power.backgroundKey = POWER_BAR_KEY
 	self.Power = power
 
-	local healthBox = CreateBar(self)
+	local healthBox = ns:CreateBar(self)
 	healthBox:SetFrameLevel(self:GetFrameLevel() + ns.FRAME_LEVEL.BAR)
 	healthBox:SetReverseFill(true)
 	healthBox:SetMinMaxValues(0, 1)
 	self.healthBox = healthBox
 
-	local health = CreateBar(self)
+	local health = ns:CreateBar(self)
 	health:SetFrameLevel(self:GetFrameLevel() + ns.FRAME_LEVEL.BAR)
 	health.smoothing = SMOOTHING
 	health.colorTapping = true
@@ -1311,7 +1294,7 @@ local function Style(self, unit)
 	ApplyBarColorFlags(health, ns:GetElementColorMode(self.unitKey, HEALTH_BAR_KEY))
 	ApplyBarColorFlags(power, ns:GetElementColorMode(self.unitKey, POWER_BAR_KEY))
 
-	local costPrediction = CreateBar(power)
+	local costPrediction = ns:CreateBar(power)
 	costPrediction:SetReverseFill(true)
 	costPrediction:Hide()
 	costPrediction:SetPoint("TOP", power, "TOP", 0, 0)
@@ -1367,7 +1350,7 @@ local function Style(self, unit)
 	end
 
 	if ns:HasElement(self.unitKey, "castbar") then
-		local castbar = CreateBar(self)
+		local castbar = ns:CreateBar(self)
 		castbar:SetFrameLevel(self:GetFrameLevel() + ns.FRAME_LEVEL.BAR)
 		castbar.customColor = CreateColor(1, 1, 1)
 		castbar.uninterruptibleColor = CreateColor(1, 1, 1)
@@ -1419,7 +1402,7 @@ local function Style(self, unit)
 		local icon = iconBorder:CreateTexture(nil, "ARTWORK")
 		ns:SetPoint(icon, "TOPLEFT", iconBorder, "TOPLEFT", ns.BAR_INSET, -ns.BAR_INSET)
 		ns:SetPoint(icon, "BOTTOMRIGHT", iconBorder, "BOTTOMRIGHT", -ns.BAR_INSET, ns.BAR_INSET)
-		icon:SetTexCoord(ICON_ZOOM, 1 - ICON_ZOOM, ICON_ZOOM, 1 - ICON_ZOOM)
+		icon:SetTexCoord(ns.ICON_ZOOM, 1 - ns.ICON_ZOOM, ns.ICON_ZOOM, 1 - ns.ICON_ZOOM)
 		castbar.Icon = icon
 		castbar.SafeZone = castbar:CreateTexture(nil, "BACKGROUND")
 

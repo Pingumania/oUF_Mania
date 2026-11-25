@@ -79,9 +79,8 @@ for atlas, info in pairs(ICON_FILES) do
 	end
 end
 
-local GAME_ICON_ZOOM = 0.08
 local GAME_ICON_CANVAS = 64
-local GAME_ICON_INSET = GAME_ICON_ZOOM * GAME_ICON_CANVAS
+local GAME_ICON_INSET = ns.ICON_ZOOM * GAME_ICON_CANVAS
 
 local BANNER_ALLIANCE = ICON_MEDIA .. "pvp-banner-alliance"
 local BANNER_HORDE = ICON_MEDIA .. "pvp-banner-horde"
@@ -100,7 +99,7 @@ function ns:SetIcon(texture, atlas)
 
 	if GAME_ICONS[atlas] then
 		texture:SetTexture(atlas)
-		texture:SetTexCoord(GAME_ICON_ZOOM, 1 - GAME_ICON_ZOOM, GAME_ICON_ZOOM, 1 - GAME_ICON_ZOOM)
+		texture:SetTexCoord(ns.ICON_ZOOM, 1 - ns.ICON_ZOOM, ns.ICON_ZOOM, 1 - ns.ICON_ZOOM)
 	elseif info then
 		texture:SetTexture(info.file, nil, nil, "TRILINEAR")
 		texture:SetTexCoord(0, info.coord, 0, info.coord)
@@ -149,13 +148,7 @@ local PVP_ICON_STYLES = {
 }
 
 local function GetPvPStyle()
-	for _, style in ipairs(PVP_ICON_STYLES) do
-		if style.value == ns.db.pvpIcon then
-			return style
-		end
-	end
-
-	return PVP_ICON_STYLES[1]
+	return ns:FindOption(PVP_ICON_STYLES, ns.db.pvpIcon) or PVP_ICON_STYLES[1]
 end
 
 function ns:GetPvPIconStyles()
@@ -516,15 +509,8 @@ function ns:GetRoleIcon(roleString)
 		return nil
 	end
 
-	local value = ns:GetRoleIconStyle()
-	local atlas
-
-	for _, style in ipairs(ROLE_ICON_STYLES) do
-		if style.value == value then
-			atlas = style[roleString]
-			break
-		end
-	end
+	local style = ns:FindOption(ROLE_ICON_STYLES, ns:GetRoleIconStyle())
+	local atlas = style and style[roleString]
 
 	if not atlas then
 		return nil
@@ -634,6 +620,7 @@ local INDICATOR_INFO = {}
 
 for _, info in ipairs(INDICATORS) do
 	INDICATOR_INFO[info.key] = info
+	ns.PREVIEWABLE[info.key] = true
 end
 
 local PRIORITY_SECTION = "prioritygroups"
