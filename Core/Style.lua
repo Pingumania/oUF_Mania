@@ -19,7 +19,6 @@ local DARK_BACKGROUND = 0.3
 local OVER_INDICATOR_WIDTH = 6
 local OVER_INDICATOR_ALPHA = 0.8
 local SHIELD_GLOW_WIDTH = 16
-local SHIELD_OVERLAY = "Interface\\RaidFrame\\RaidFrameShieldOverlay"
 local SHIELD_GLOW = "RaidFrame-Shield-Overshield"
 local MAX_HEALTH_LOSS = 0.95
 
@@ -131,6 +130,7 @@ local function HealthPostUpdate(element, unit, _, max, lossPerc)
 		overflow:SetMinMaxValues(0, max)
 		overflow:SetValue(UnitGetTotalAbsorbs(unit) or 0)
 		overflow:SetAlphaFromBoolean(clamped, 1, 0)
+		element.DamageAbsorb:SetAlphaFromBoolean(clamped, 0, 1)
 	end
 
 	lossPerc = math.max(0, math.min(lossPerc or 0, MAX_HEALTH_LOSS))
@@ -288,7 +288,6 @@ function ns:ApplyPredictionVisuals(frame)
 
 	ApplyPredictionBar(regions.healingPlayer, unit, "healingPlayer", player)
 	ApplyPredictionBar(regions.healingOther, unit, "healingOther", other)
-	ApplyPredictionBar(regions.damageAbsorb, unit, "damageAbsorb", damage)
 	ApplyPredictionBar(regions.healAbsorb, unit, "healAbsorb", heal)
 	ApplyPredictionBar(frame.healthBox, unit, "tempLoss", ns:IsElementShown(unit, "tempLoss"))
 
@@ -297,6 +296,8 @@ function ns:ApplyPredictionVisuals(frame)
 
 	r, g, b = ns:GetElementColor(unit, "damageAbsorb")
 	regions.overDamageAbsorb:SetVertexColor(r, g, b)
+	regions.damageAbsorb:SetStatusBarColor(r, g, b, ns:GetElementAlpha(unit, "damageAbsorb"))
+	regions.shieldOverflow:SetStatusBarColor(r, g, b, ns:GetElementAlpha(unit, "damageAbsorb"))
 
 	r, g, b = ns:GetElementColor(unit, "healAbsorb")
 	regions.overHealAbsorb:SetColorTexture(r, g, b, OVER_INDICATOR_ALPHA)
@@ -732,20 +733,10 @@ local function Style(self, unit)
 	local damageAbsorb = CreatePredictionBar(health, ns.FRAME_LEVEL.BAR_ABSORB)
 	damageAbsorb:SetPoint("LEFT", healingOther:GetStatusBarTexture(), "RIGHT", 0, 0)
 
-	local shieldOverlay = damageAbsorb:CreateTexture(nil, "OVERLAY")
-	shieldOverlay:SetTexture(SHIELD_OVERLAY, true, true)
-	shieldOverlay:SetAllPoints(damageAbsorb:GetStatusBarTexture())
-
 	local shieldOverflow = CreatePredictionBar(health, ns.FRAME_LEVEL.BAR_ABSORB)
 	shieldOverflow:SetAllPoints(health)
 	shieldOverflow:SetReverseFill(true)
-	shieldOverflow:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
-	shieldOverflow:SetStatusBarColor(0, 0, 0, 0)
 	shieldOverflow:SetAlpha(0)
-
-	local overflowOverlay = shieldOverflow:CreateTexture(nil, "OVERLAY")
-	overflowOverlay:SetTexture(SHIELD_OVERLAY, true, true)
-	overflowOverlay:SetAllPoints(shieldOverflow:GetStatusBarTexture())
 
 	local healAbsorb = CreatePredictionBar(health, ns.FRAME_LEVEL.BAR_ABSORB)
 	healAbsorb:SetReverseFill(true)
@@ -989,6 +980,7 @@ function ns:ApplyMedia()
 			frame.predictionRegions.healingPlayer:SetStatusBarTexture(texture)
 			frame.predictionRegions.healingOther:SetStatusBarTexture(texture)
 			frame.predictionRegions.damageAbsorb:SetStatusBarTexture(texture)
+			frame.predictionRegions.shieldOverflow:SetStatusBarTexture(texture)
 			frame.predictionRegions.healAbsorb:SetStatusBarTexture(texture)
 			ns:ApplyDispelTexture(frame, texture)
 		end

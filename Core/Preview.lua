@@ -291,6 +291,8 @@ function ns:ShowPredictionPreview(frame)
 	frame.healthBox:SetValue(frame.healthLossPerc)
 	ns:ApplyHealthWidth(frame)
 
+	regions.damageAbsorb:SetAlpha(1)
+	regions.shieldOverflow:SetAlpha(0)
 	regions.overHeal:SetAlpha(1)
 	regions.overDamageAbsorb:SetAlpha(1)
 	regions.overHealAbsorb:SetAlpha(1)
