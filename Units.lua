@@ -123,7 +123,7 @@ function ns:UpdatePositions()
 end
 
 local function ConfigSnippet(key)
-	local width, height = ns:GetUnitSize(key)
+	local width, height = ns:GetUnitSizes(key)
 
 	return ([[
 		self:SetWidth(%d)

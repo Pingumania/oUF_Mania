@@ -432,8 +432,8 @@ local function ConfigureButton(container, button)
 
 	button:SetSize(size, size)
 	ns:SetBorderPanelSize(button.Frame, iconSize)
-	ns:SetAuraTextFont(button.Count, frame.unitKey)
-	ns:SetAuraTextFont(button.Time, frame.unitKey, ns:IsElementShown(frame.unitKey, DURATION_SCALE_KEY) and Value(group, "size") / GROUP_DEFAULTS.size or nil)
+	ns:ApplyFont(button.Count, frame.unitKey)
+	ns:ApplyFont(button.Time, frame.unitKey, ns:IsElementShown(frame.unitKey, DURATION_SCALE_KEY) and Value(group, "size") / GROUP_DEFAULTS.size or nil)
 	button:EnableMouse(Value(group, "tooltip"))
 	button:SetCancelAuraButtons(Value(group, "cancel") and frame.unitKey == "player" and CANCEL_BUTTONS or nil)
 

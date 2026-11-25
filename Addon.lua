@@ -713,8 +713,3 @@ end
 function ns:SetUnitEnabled(key, enabled)
 	Store(key, "enabled", enabled)
 end
-
-function ns:GetUnitSize(unit)
-	local width, height = ns:GetUnitSizes(ns:GetUnitKey(unit))
-	return width, height
-end

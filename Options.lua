@@ -314,7 +314,7 @@ local function RefreshPage(page)
 	refreshing = false
 end
 
-local function RefreshAll()
+function ns:RefreshOptionsWindow()
 	for _, page in next, pages do
 		if page.built then
 			RefreshPage(page)
@@ -322,10 +322,6 @@ local function RefreshAll()
 	end
 
 	RefreshListLabels()
-end
-
-function ns:RefreshOptionsWindow()
-	RefreshAll()
 end
 
 local function RegisterControl(body, row, control)
@@ -539,7 +535,7 @@ local function BuildGeneralPage(body)
 			return ns:IsSyncEnabled(sync.key)
 		end, function(value)
 			ns:SetSyncEnabled(sync.key, value)
-			RefreshAll()
+			ns:RefreshOptionsWindow()
 		end)
 	end
 end
@@ -653,7 +649,7 @@ local function AddLinkRow(body, previous, element, units)
 			return ns:IsElementLinked(key, element)
 		end, function(value)
 			ns:SetElementLinked(key, element, value)
-			RefreshAll()
+			ns:RefreshOptionsWindow()
 		end)
 
 		toggleWidth = toggle:GetWidth() + toggle.Text:GetStringWidth() + LINK_TOGGLE_GAP
@@ -680,7 +676,7 @@ local function AddLinkRow(body, previous, element, units)
 			ns:SetElementLinked(key, element, linked)
 		end
 
-		RefreshAll()
+		ns:RefreshOptionsWindow()
 	end
 
 	local none = ns:CreateButton(header, "None", function()
@@ -826,7 +822,7 @@ local function BuildElementPage(body, unit, info)
 			return ns:IsElementLinked(unit, info.key)
 		end, function(value)
 			ns:SetElementLinked(unit, info.key, value)
-			RefreshAll()
+			ns:RefreshOptionsWindow()
 		end)
 	end
 
@@ -1139,7 +1135,7 @@ local function BuildElementPage(body, unit, info)
 	end
 
 	if ns:HasElementLayout(info.key) then
-		row = AddDropdownRow(body, row, "Style", ns:GetElementLayouts(info.key), function()
+		row = AddDropdownRow(body, row, "Style", ns:GetElementLayouts(), function()
 			return ns:GetElementLayout(storageUnit, info.key)
 		end, function(value)
 			ns:SetElementLayout(storageUnit, info.key, value)
@@ -1335,7 +1331,7 @@ local function BuildPredictionPage(body, unit)
 			return ns:IsElementLinked(unit, PREDICTION_SECTION)
 		end, function(value)
 			ns:SetElementLinked(unit, PREDICTION_SECTION, value)
-			RefreshAll()
+			ns:RefreshOptionsWindow()
 		end)
 	end
 
@@ -1419,8 +1415,8 @@ function ReflowBody(body)
 
 	body:SetHeight(body.contentHeight)
 
-	if body.page then
-		UpdateScrollBar(body.page.scroll, body.page.scrollBar, body)
+	if body.container then
+		UpdateScrollBar(body.container.scroll, body.container.scrollBar, body)
 	end
 end
 
@@ -1690,7 +1686,7 @@ local function BuildPriorityPage(body, unit)
 
 		ns:RemovePriorityGroup(key)
 		ResyncPriorityPages()
-		RefreshAll()
+		ns:RefreshOptionsWindow()
 	end
 
 	local function DeleteGroup(key)
@@ -1723,7 +1719,7 @@ local function BuildPriorityPage(body, unit)
 		end, function(value)
 			ns:SetElementLinked(unit, PRIORITY_SECTION, value)
 			ResyncPriorityPages()
-			RefreshAll()
+			ns:RefreshOptionsWindow()
 		end)
 	end
 
@@ -1754,7 +1750,7 @@ local function BuildPriorityPage(body, unit)
 				ns:AddPriorityMember(unit, body.selectedGroupKey, body.pendingElement)
 				body.pendingElement = nil
 				ResyncPriorityPages()
-				RefreshAll()
+				ns:RefreshOptionsWindow()
 			end
 		end)
 		addButton:SetSize(LINK_BUTTON_WIDTH, BUTTON_HEIGHT)
@@ -1778,7 +1774,7 @@ local function BuildPriorityPage(body, unit)
 		ns:RemovePriorityMember(unit, body.selectedGroupKey, key)
 		body.pendingElement = nil
 		ResyncPriorityPages()
-		RefreshAll()
+		ns:RefreshOptionsWindow()
 	end)
 	body.list:SetPoint("TOP", members, "BOTTOM", 0, -PAGE_GAP)
 
@@ -2286,7 +2282,7 @@ local function BuildAurasPage(body, unit)
 			ns:SetElementLinked(unit, AURA_SECTION, value)
 			ns:DeferMethod(ns, "UpdateAuras")
 			ResyncAuraPages()
-			RefreshAll()
+			ns:RefreshOptionsWindow()
 		end)
 	end
 
@@ -2407,7 +2403,6 @@ local function ShowPage(unit, section, Build)
 
 	if not page.built then
 		page.built = true
-		page.content.page = page
 		Build(page.content)
 		page.content:SetHeight(page.content.contentHeight)
 	end
@@ -2556,7 +2551,7 @@ local function ApplyChanges(needsReload)
 	ns:DeferMethod(ns, "UpdatePixelGeometry")
 	ns:DeferMethod(ns, "UpdatePositions")
 
-	RefreshAll()
+	ns:RefreshOptionsWindow()
 
 	if needsReload then
 		StaticPopup_Show(RELOAD_POPUP)
@@ -2589,7 +2584,7 @@ local function ResetAll()
 	local needsReload
 
 	for _, info in ipairs(UNITS) do
-		if info.key ~= "general" and not ns:IsUnitEnabled(info.key) then
+		if not ns:IsUnitEnabled(info.key) then
 			needsReload = true
 		end
 	end

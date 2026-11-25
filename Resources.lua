@@ -351,7 +351,7 @@ function ns:LayoutResourceBars(frame)
 	end
 end
 
-function ns:PlaceResourceSlot(frame, key, placement, stackY)
+function ns.PlaceResourceSlot(frame, key, placement, stackY)
 	local slot = frame.resourceSlots and frame.resourceSlots[key]
 
 	if not slot then

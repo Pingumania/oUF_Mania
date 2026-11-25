@@ -1221,7 +1221,7 @@ function ns:HasElementLayout(element)
 	return INDICATOR_INFO[element] ~= nil
 end
 
-function ns:GetElementLayouts(element)
+function ns:GetElementLayouts()
 	return LAYOUTS
 end
 
@@ -1230,7 +1230,7 @@ function ns:GetElementLayout(unit, element)
 	local info = ns.Defaults.elements[element]
 	local fallback = info and info.layout or LAYOUT_ICON
 
-	for _, layout in ipairs(ns:GetElementLayouts(element)) do
+	for _, layout in ipairs(LAYOUTS) do
 		if layout.value == stored then
 			return stored
 		end
@@ -1369,11 +1369,6 @@ function ns:SetElementLevel(unit, element, level)
 	StoreGeometry(unit, "levels", element, level)
 end
 
-function ns:HasElementColor(element)
-	local info = ns.Defaults.elements[element]
-	return not not (info and info.color)
-end
-
 function ns:GetElementColor(unit, element)
 	local info = ns.Defaults.elements[element]
 	local default = (info and info.color) or EMPTY
@@ -1408,11 +1403,6 @@ end
 function ns:SetElementColorMode(unit, element, mode)
 	StoreNested(unit, "modes", element, mode)
 	ns:ApplyElementColors()
-end
-
-function ns:HasElementAlpha(element)
-	local info = ns.Defaults.elements[element]
-	return info and info.alpha ~= nil
 end
 
 function ns:GetElementAlpha(unit, element)

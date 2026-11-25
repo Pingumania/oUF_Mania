@@ -246,7 +246,7 @@ local function RedrawText(text)
 	end
 end
 
-local function SetTextFont(text, unit, scale)
+function ns:ApplyFont(text, unit, scale)
 	local key = text.fontKey
 	local font = LSM:Fetch("font", ns:GetTextFont(unit, key))
 	local size = math.max(Round(ns:GetTextFontSize(unit, key) * (scale or 1)), 1)
@@ -268,7 +268,7 @@ local function SetTextFont(text, unit, scale)
 end
 
 local function ApplyTextFont(text, unit)
-	local smooth = SetTextFont(text, unit)
+	local smooth = ns:ApplyFont(text, unit)
 
 	RedrawText(text)
 
@@ -456,11 +456,11 @@ local function CreatePredictionBar(health, level)
 	return bar
 end
 
-local function CreateOverIndicator(parent, health, side, offset)
+local function CreateOverIndicator(parent, health, side)
 	local texture = parent:CreateTexture(nil, "OVERLAY")
 	texture:SetPoint("TOP", health, "TOP", 0, 0)
 	texture:SetPoint("BOTTOM", health, "BOTTOM", 0, 0)
-	texture:SetPoint(side, health, side, offset, 0)
+	texture:SetPoint(side, health, side, 0, 0)
 	texture:SetWidth(OVER_INDICATOR_WIDTH)
 	texture:SetAlpha(0)
 	return texture
@@ -763,7 +763,7 @@ local function PlaceCastbarIcon(frame, region, key, anchor, inset)
 	return size
 end
 
-local function PlaceCastbar(frame, placement, stackY)
+local function PlaceCastbar(frame, _, placement, stackY)
 	local castbar = frame.Castbar
 
 	if not castbar then
@@ -865,22 +865,6 @@ local function ResourceSlot(frame, key)
 	return ns:GetResourceSlotRegion(frame, key), ns:GetElementSize(frame.unitKey, key)
 end
 
-local function AdditionalPowerSlot(frame)
-	return ResourceSlot(frame, ns.POWER_SLOT)
-end
-
-local function PlaceAdditionalPower(frame, placement, stackY)
-	ns:PlaceResourceSlot(frame, ns.POWER_SLOT, placement, stackY)
-end
-
-local function ClassResourceSlot(frame)
-	return ResourceSlot(frame, ns.CLASS_SLOT)
-end
-
-local function PlaceClassResource(frame, placement, stackY)
-	ns:PlaceResourceSlot(frame, ns.CLASS_SLOT, placement, stackY)
-end
-
 local function SwingTimerSlot(frame)
 	local unit = frame.unitKey
 
@@ -895,7 +879,7 @@ end
 
 local swingAnchors = {}
 
-local function PlaceSwingTimer(frame, placement, stackY)
+local function PlaceSwingTimer(frame, _, placement, stackY)
 	local swingTimer = frame.SwingTimer
 
 	if not swingTimer then
@@ -992,8 +976,8 @@ local function PlaceSwingTimer(frame, placement, stackY)
 end
 
 local STACK = {
-	{ key = ns.POWER_SLOT, Slot = AdditionalPowerSlot, Place = PlaceAdditionalPower },
-	{ key = ns.CLASS_SLOT, Slot = ClassResourceSlot, Place = PlaceClassResource },
+	{ key = ns.POWER_SLOT, Slot = ResourceSlot, Place = ns.PlaceResourceSlot },
+	{ key = ns.CLASS_SLOT, Slot = ResourceSlot, Place = ns.PlaceResourceSlot },
 	{ key = "castbar", Slot = CastbarSlot, Place = PlaceCastbar },
 	{ key = SWING_TIMER_KEY, Slot = SwingTimerSlot, Place = PlaceSwingTimer },
 }
@@ -1074,7 +1058,7 @@ local function ApplyBarStack(frame)
 	end
 
 	for _, entry in ipairs(STACK) do
-		region, height = entry.Slot(frame)
+		region, height = entry.Slot(frame, entry.key)
 		placement = region and ns:GetElementPlacement(unit, entry.key) or nil
 
 		if placement == ns.PLACEMENT_INSIDE then
@@ -1085,7 +1069,7 @@ local function ApplyBarStack(frame)
 			stackY = stackY - ns.BORDER_GAP
 		end
 
-		entry.Place(frame, placement, stackY)
+		entry.Place(frame, entry.key, placement, stackY)
 
 		if placement == ns.PLACEMENT_OUTSIDE then
 			stackY = stackY - height - 2 * ns.BAR_INSET
@@ -1304,7 +1288,7 @@ local function Style(self, unit)
 	healthOverlay:SetFrameLevel(self:GetFrameLevel() + ns.FRAME_LEVEL.TEXT)
 	self.healthOverlay = healthOverlay
 
-	local shieldGlow = CreateOverIndicator(healthOverlay, health, "LEFT", 0)
+	local shieldGlow = CreateOverIndicator(healthOverlay, health, "LEFT")
 	shieldGlow:ClearAllPoints()
 	shieldGlow:SetPoint("TOPLEFT", health, "TOPRIGHT", -SHIELD_GLOW_WIDTH / 2, 0)
 	shieldGlow:SetPoint("BOTTOMLEFT", health, "BOTTOMRIGHT", -SHIELD_GLOW_WIDTH / 2, 0)
@@ -1318,9 +1302,9 @@ local function Style(self, unit)
 		damageAbsorb = damageAbsorb,
 		shieldOverflow = shieldOverflow,
 		healAbsorb = healAbsorb,
-		overHeal = CreateOverIndicator(healthOverlay, health, "RIGHT", 0),
+		overHeal = CreateOverIndicator(healthOverlay, health, "RIGHT"),
 		overDamageAbsorb = shieldGlow,
-		overHealAbsorb = CreateOverIndicator(healthOverlay, health, "LEFT", 0),
+		overHealAbsorb = CreateOverIndicator(healthOverlay, health, "LEFT"),
 	}
 
 	ApplyPrediction(self)
@@ -1545,10 +1529,6 @@ function ns:UpdateAuras()
 	for frame in next, styled do
 		ns:ApplyAuras(frame)
 	end
-end
-
-function ns:SetAuraTextFont(text, unit, scale)
-	SetTextFont(text, unit, scale)
 end
 
 function ns:UpdateTags()
