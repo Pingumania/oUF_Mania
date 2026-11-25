@@ -130,8 +130,7 @@ local function StorageUnit(unit)
 end
 
 local function StoredGroups(unit)
-	local stored = ns.db.units and ns.db.units[StorageUnit(unit)]
-	return stored and stored.auras
+	return ns:ReadUnit(StorageUnit(unit), "auras")
 end
 
 local function Groups(unit)
@@ -171,10 +170,7 @@ local function WritableGroups(unit)
 	if not groups then
 		key = StorageUnit(unit)
 		groups = CopyTable(UNIT_GROUPS[key] or EMPTY)
-
-		ns.db.units = ns.db.units or {}
-		ns.db.units[key] = ns.db.units[key] or {}
-		ns.db.units[key].auras = groups
+		ns:StoreUnit(key, "auras", groups)
 	end
 
 	return groups

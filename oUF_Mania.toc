@@ -18,6 +18,7 @@ Libs\Huddle\Embed.xml
 
 Tags.lua
 Addon.lua
+Settings.lua
 Border.lua
 Elements.lua
 Auras.lua

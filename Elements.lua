@@ -1,96 +1,6 @@
 local _, ns = ...
 
-local LSM = LibStub("LibSharedMedia-3.0")
-
 local EMPTY = {}
-
-ns.ALL_KEY = "all"
-ns.ELEMENT_GROUPS = {
-	"elements", "offsets", "anchors", "widths", "sizes", "tags", "linked", "levels", "colors",
-	"alphas", "placements", "modes", "pixels", "positions", "fonts", "fontSizes", "outlines",
-	"shadows", "smoothTexts", "bgModes", "bgColors", "bgAlphas", "layouts", "attachments",
-}
-
-ns.PLACEMENT_INSIDE = "inside"
-ns.PLACEMENT_OUTSIDE = "outside"
-ns.PLACEMENT_FREE = "free"
-ns.PLACEMENT_ABOVE = "above"
-
-local INSIDE_OPTION = { value = ns.PLACEMENT_INSIDE, label = "Inside the frame" }
-local BELOW_OPTION = { value = ns.PLACEMENT_OUTSIDE, label = "Below the frame" }
-local DETACHED_OPTION = { value = ns.PLACEMENT_FREE, label = "Detached" }
-local ABOVE_OPTION = { value = ns.PLACEMENT_ABOVE, label = "Above the frame" }
-
-local PLACEMENTS = { INSIDE_OPTION, BELOW_OPTION }
-local FREE_PLACEMENTS = { INSIDE_OPTION, BELOW_OPTION, DETACHED_OPTION }
-local BOXED_PLACEMENTS = { BELOW_OPTION, DETACHED_OPTION }
-local EDGE_PLACEMENTS = { BELOW_OPTION, ABOVE_OPTION, DETACHED_OPTION }
-
-function ns:HasFreePlacement(element)
-	local info = ns.Defaults.elements[element]
-	return not not (info and info.freePlacement)
-end
-
-function ns:GetPlacements(element)
-	local info = ns.Defaults.elements[element]
-
-	if not (info and info.freePlacement) then
-		return PLACEMENTS
-	elseif info.noInside and info.above then
-		return EDGE_PLACEMENTS
-	elseif info.noInside then
-		return BOXED_PLACEMENTS
-	end
-
-	return FREE_PLACEMENTS
-end
-
-local function IsPlacementAllowed(element, value)
-	for _, option in ipairs(ns:GetPlacements(element)) do
-		if option.value == value then
-			return true
-		end
-	end
-
-	return false
-end
-
-ns.PREDICTION_SECTION = "prediction"
-
-ns.PREDICTION_ELEMENTS = {
-	"healingPlayer", "healingOther", "damageAbsorb", "healAbsorb", "tempLoss",
-}
-
-local LINK_SECTIONS = {}
-
-for _, element in ipairs(ns.PREDICTION_ELEMENTS) do
-	LINK_SECTIONS[element] = ns.PREDICTION_SECTION
-end
-
-LINK_SECTIONS.threatBorder = "threat"
-LINK_SECTIONS.healthbarDispel = "healthbar"
-LINK_SECTIONS.powerbarCost = "powerbar"
-LINK_SECTIONS.portraitGap = "portrait"
-LINK_SECTIONS.portraitMatch = "portrait"
-LINK_SECTIONS.portraitMirror = "portrait"
-LINK_SECTIONS.aurasSwap = "auras"
-LINK_SECTIONS.auraCount = "auras"
-LINK_SECTIONS.auraDuration = "auras"
-LINK_SECTIONS.auraDurationScale = "auras"
-
-for _, element in ipairs(ns.DISPEL_ELEMENTS) do
-	LINK_SECTIONS[element] = ns.DISPEL_SECTION
-end
-
-local CASTBAR_ELEMENTS = {
-	"castbarIcon", "castbarIconGap", "castbarIconMatch", "castbarShield", "castbarShieldGap",
-	"castbarShieldMatch", "castbarLatency", "castbarWidth", "castbarWidthMatch", "castbarText",
-	"castbarTime", "castbarUninterruptible",
-}
-
-for _, element in ipairs(CASTBAR_ELEMENTS) do
-	LINK_SECTIONS[element] = "castbar"
-end
 
 local INDICATOR_SIZE = ns.INDICATOR_SIZE
 local INDICATOR_SUBLEVEL = 2
@@ -743,14 +653,6 @@ for _, info in ipairs(INDICATORS) do
 	PRIORITY_OUF_ELEMENTS[info.key] = info.element
 end
 
-local TEXT_POINTS = { "LEFT", "CENTER", "RIGHT" }
-
-local ANCHOR_POINTS = {
-	"TOPLEFT", "TOP", "TOPRIGHT",
-	"LEFT", "CENTER", "RIGHT",
-	"BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT",
-}
-
 function ns:HasPreviewArt(element)
 	return not not ns.PREVIEWABLE[element]
 end
@@ -762,126 +664,6 @@ local RESTING_DURATION = 1.5
 local RESTING_ROWS = 7
 local RESTING_COLUMNS = 6
 local RESTING_FRAMES = 42
-
-local LEVEL_MIN, LEVEL_MAX = 0, 10
-
-local CUSTOM_TEXT_PREFIX = "customText"
-
-local function CustomTextKey(id)
-	return CUSTOM_TEXT_PREFIX .. id
-end
-
-local function FindCustomTextIndex(key)
-	for index, entry in ipairs(ns.db.customTexts or EMPTY) do
-		if CustomTextKey(entry.id) == key then
-			return index
-		end
-	end
-end
-
-local function CustomTextDefaults()
-	return {
-		anchor = { default = "CENTER" },
-		offset = { 0, 0 },
-		tag = { default = "" },
-		hidden = { default = true },
-	}
-end
-
-ns.TEXT_ELEMENTS = { "name", "health" }
-ns.CUSTOM_TEXT_ELEMENTS = {}
-
-function ns:RebuildTextElements()
-	local custom = ns.CUSTOM_TEXT_ELEMENTS
-	local all = ns.TEXT_ELEMENTS
-	local key
-
-	for index = #custom, 1, -1 do
-		custom[index] = nil
-	end
-
-	for index = #all, 1, -1 do
-		all[index] = nil
-	end
-
-	all[1], all[2] = "name", "health"
-
-	for _, entry in ipairs(ns.db.customTexts or EMPTY) do
-		key = CustomTextKey(entry.id)
-		custom[#custom + 1] = key
-		all[#all + 1] = key
-		ns.Defaults.elements[key] = ns.Defaults.elements[key] or CustomTextDefaults()
-	end
-end
-
-function ns:GetCustomTexts()
-	local entries = {}
-
-	for _, entry in ipairs(ns.db.customTexts or EMPTY) do
-		entries[#entries + 1] = { key = CustomTextKey(entry.id), label = entry.label }
-	end
-
-	return entries
-end
-
-function ns:AddCustomTextElement(label)
-	local db = ns.db
-	local id = (db.nextCustomTextId or 0) + 1
-	local key = CustomTextKey(id)
-
-	db.nextCustomTextId = id
-	db.customTexts = db.customTexts or {}
-	db.customTexts[#db.customTexts + 1] = { id = id, label = label }
-
-	ns:RebuildTextElements()
-	ns:CreateLiveTextElement(key)
-
-	return key
-end
-
-function ns:RenameCustomTextElement(key, label)
-	local index = FindCustomTextIndex(key)
-
-	if index then
-		ns.db.customTexts[index].label = label
-	end
-end
-
-function ns:RemoveCustomTextElement(key)
-	local db = ns.db
-	local index = FindCustomTextIndex(key)
-
-	if index then
-		table.remove(db.customTexts, index)
-	end
-
-	ns.Defaults.elements[key] = nil
-
-	for _, stored in next, db.units or EMPTY do
-		for _, group in ipairs(ns.ELEMENT_GROUPS) do
-			if stored[group] then
-				stored[group][key] = nil
-			end
-		end
-	end
-
-	ns:RebuildTextElements()
-	ns:RemoveLiveTextElement(key)
-end
-
-function ns:ResetCustomTextElements()
-	local db = ns.db
-
-	for _, key in ipairs(ns.CUSTOM_TEXT_ELEMENTS) do
-		ns.Defaults.elements[key] = nil
-		ns:RemoveLiveTextElement(key)
-	end
-
-	db.customTexts = nil
-	db.nextCustomTextId = nil
-
-	ns:RebuildTextElements()
-end
 
 local function CreateThreatPiece(threat, file, left, right, top, bottom)
 	local piece = threat:CreateTexture(nil, "BACKGROUND", nil, THREAT_SUBLEVEL)
@@ -1014,209 +796,6 @@ local function ThreatPostUpdate(element, _, status)
 	end
 end
 
-local function StoreNested(unit, group, field, value)
-	local db = ns.db
-
-	db.units = db.units or {}
-	db.units[unit] = db.units[unit] or {}
-	db.units[unit][group] = db.units[unit][group] or {}
-	db.units[unit][group][field] = value
-end
-
-local function ReadNested(unit, group, field)
-	local db = ns.db
-	local stored = db.units and db.units[unit]
-	local sub = stored and stored[group]
-	return sub and sub[field]
-end
-
-function ns:GetElementUnits(element)
-	local units = {}
-
-	for _, unit in ipairs(ns.UNIT_KEYS) do
-		if ns:HasElement(unit, element) then
-			units[#units + 1] = unit
-		end
-	end
-
-	return units
-end
-
-local function GeometryKey(unit)
-	return unit ~= ns.ALL_KEY and unit or nil
-end
-
-function ns:IsElementLinked(unit, element)
-	if unit == ns.ALL_KEY then
-		return false
-	end
-
-	return ReadNested(unit, "linked", LINK_SECTIONS[element] or element) == true
-end
-
-function ns:SetElementLinked(unit, element, linked)
-	StoreNested(unit, "linked", LINK_SECTIONS[element] or element, linked or nil)
-	ns:ApplyMedia()
-	ns:UpdateElements()
-	ns:ApplyElementColors()
-	ns:UpdateTags()
-	ns:DeferMethod(ns, "UpdatePixelGeometry", GeometryKey(unit))
-end
-
-local function StoreGeometry(unit, group, element, value)
-	StoreNested(unit, group, element, value)
-	ns:DeferMethod(ns, "UpdatePixelGeometry", GeometryKey(unit))
-end
-
-local function ReadElement(unit, group, element)
-	if ns:IsElementLinked(unit, element) then
-		return ReadNested(ns.ALL_KEY, group, element)
-	end
-
-	return ReadNested(unit, group, element)
-end
-
-function ns:HasElement(unit, element)
-	local units = ns.ELEMENT_UNITS[element]
-
-	if not units then
-		return true
-	end
-
-	return not not units[unit]
-end
-
-function ns:IsElementShown(unit, element)
-	local shown = ReadElement(unit, "elements", element)
-
-	if shown == nil then
-		local info = ns.Defaults.elements[element]
-		local hidden = info and info.hidden
-
-		if not hidden then
-			return true
-		end
-
-		local value = hidden[unit]
-
-		if value == nil then
-			value = hidden.default
-		end
-
-		return not value
-	end
-
-	return shown
-end
-
-function ns:SetElementShown(unit, element, shown)
-	StoreNested(unit, "elements", element, shown)
-	ns:UpdateElements()
-	ns:ApplyElementColors()
-
-	if ns:HasElementPlacement(element) then
-		ns:DeferMethod(ns, "UpdatePixelGeometry", GeometryKey(unit))
-	end
-end
-
-function ns:GetElementOffset(unit, element)
-	local info = ns.Defaults.elements[element]
-	local default = info and info.offset
-	default = default and (default[unit] or default)
-	local x = default and default[1] or 0
-	local y = default and default[2] or 0
-	local offset = ReadElement(unit, "offsets", element)
-
-	if offset then
-		x = offset.x or x
-		y = offset.y or y
-	end
-
-	return x, y
-end
-
-function ns:GetAnchorPoints(element)
-	local info = ns.Defaults.elements[element]
-
-	if info and info.tag then
-		return TEXT_POINTS
-	end
-
-	return ANCHOR_POINTS
-end
-
-function ns:HasElementAnchor(element)
-	local info = ns.Defaults.elements[element]
-	return not not (info and info.anchor)
-end
-
-function ns:GetElementAnchor(unit, element)
-	local stored = ReadElement(unit, "anchors", element)
-
-	if stored then
-		return stored
-	end
-
-	local info = ns.Defaults.elements[element]
-	local anchors = info and info.anchor
-
-	return anchors and (anchors[unit] or anchors.default)
-end
-
-function ns:SetElementAnchor(unit, element, point)
-	StoreGeometry(unit, "anchors", element, point)
-end
-
-function ns:HasElementPixelSnap(element)
-	local info = ns.Defaults.elements[element]
-	return not not (info and info.pixelSnap)
-end
-
-function ns:IsElementPixelSnapped(unit, element)
-	local stored = ReadElement(unit, "pixels", element)
-
-	if stored ~= nil then
-		return stored
-	end
-
-	local info = ns.Defaults.elements[element]
-	local snap = info and info.pixelSnap
-	local value = snap and snap[unit]
-
-	if value == nil then
-		value = snap and snap.default
-	end
-
-	return not not value
-end
-
-function ns:SetElementPixelSnapped(unit, element, value)
-	StoreNested(unit, "pixels", element, value)
-	ns:DeferMethod(ns, "UpdatePixelGeometry", GeometryKey(unit))
-end
-
-function ns:HasElementPlacement(element)
-	local info = ns.Defaults.elements[element]
-	return not not (info and info.placement)
-end
-
-function ns:GetElementPlacement(unit, element)
-	local stored = ReadElement(unit, "placements", element)
-
-	if stored and IsPlacementAllowed(element, stored) then
-		return stored
-	end
-
-	local info = ns.Defaults.elements[element]
-	local placements = info and info.placement
-
-	return placements and (placements[unit] or placements.default)
-end
-
-function ns:SetElementPlacement(unit, element, placement)
-	StoreGeometry(unit, "placements", element, placement)
-end
-
 function ns:HasElementLayout(element)
 	return INDICATOR_INFO[element] ~= nil
 end
@@ -1226,63 +805,17 @@ function ns:GetElementLayouts()
 end
 
 function ns:GetElementLayout(unit, element)
-	local stored = ReadElement(unit, "layouts", element)
-	local info = ns.Defaults.elements[element]
-	local fallback = info and info.layout or LAYOUT_ICON
+	local stored = ns:ReadElement(unit, "layouts", element)
 
-	for _, layout in ipairs(LAYOUTS) do
-		if layout.value == stored then
-			return stored
-		end
+	if ns:FindOption(LAYOUTS, stored) then
+		return stored
 	end
 
-	return fallback
+	return ns.Defaults.elements[element].layout or LAYOUT_ICON
 end
 
 function ns:SetElementLayout(unit, element, layout)
-	StoreGeometry(unit, "layouts", element, layout)
-end
-
-local ATTACH_FRAME = "frame"
-local ATTACH_HEADER = "header"
-
-local ATTACHMENTS = {
-	{ value = ATTACH_FRAME, label = "Frame" },
-	{ value = ATTACH_HEADER, label = "Header bar" },
-}
-
-function ns:HasElementAttach(element)
-	if INDICATOR_INFO[element] or element == "group" then
-		return true
-	end
-
-	for _, key in ipairs(ns.TEXT_ELEMENTS) do
-		if key == element then
-			return true
-		end
-	end
-
-	return false
-end
-
-function ns:GetElementAttachments()
-	return ATTACHMENTS
-end
-
-function ns:GetElementAttach(unit, element)
-	return ReadElement(unit, "attachments", element) == ATTACH_HEADER and ATTACH_HEADER or ATTACH_FRAME
-end
-
-function ns:SetElementAttach(unit, element, value)
-	StoreGeometry(unit, "attachments", element, value ~= ATTACH_FRAME and value or nil)
-end
-
-local function AttachTarget(frame, unit, element, default)
-	if frame.headerBar:IsShown() and ns:GetElementAttach(unit, element) == ATTACH_HEADER then
-		return frame.headerBar
-	end
-
-	return default
+	ns:StoreGeometry(unit, "layouts", element, layout)
 end
 
 local GROUP_TAG = "[group]"
@@ -1335,247 +868,7 @@ local function PlaceGroupTab(frame, unit)
 
 	clip.text:SetFont(font, size, flags)
 	clip.text:SetShadowOffset(name:GetShadowOffset())
-	PlaceTab(AttachTarget(frame, unit, "group", frame), clip, clip.text, ns:GetElementAnchor(unit, "group"), x, y, size)
-end
-
-function ns:HasElementWidth(element)
-	local info = ns.Defaults.elements[element]
-	return not not (info and info.tag)
-end
-
-function ns:GetElementWidth(unit, element)
-	return ReadElement(unit, "widths", element) or 0
-end
-
-function ns:SetElementWidth(unit, element, width)
-	StoreGeometry(unit, "widths", element, width)
-end
-
-function ns:HasElementLevel(element)
-	local info = ns.Defaults.elements[element]
-	return info and info.level ~= nil
-end
-
-function ns:GetElementLevelRange()
-	return LEVEL_MIN, LEVEL_MAX
-end
-
-function ns:GetElementLevel(unit, element)
-	local info = ns.Defaults.elements[element]
-	return ReadElement(unit, "levels", element) or (info and info.level)
-end
-
-function ns:SetElementLevel(unit, element, level)
-	StoreGeometry(unit, "levels", element, level)
-end
-
-function ns:GetElementColor(unit, element)
-	local info = ns.Defaults.elements[element]
-	local default = (info and info.color) or EMPTY
-	local stored = ReadElement(unit, "colors", element) or default
-
-	return stored[1] or 1, stored[2] or 1, stored[3] or 1
-end
-
-function ns:SetElementColor(unit, element, r, g, b)
-	StoreNested(unit, "colors", element, { r, g, b })
-	ns:ApplyElementColors()
-end
-
-function ns:HasElementColorMode(element)
-	local info = ns.Defaults.elements[element]
-	return not not (info and info.colorMode)
-end
-
-function ns:GetElementColorMode(unit, element)
-	local stored = ReadElement(unit, "modes", element)
-
-	if stored then
-		return stored
-	end
-
-	local info = ns.Defaults.elements[element]
-	local modes = info and info.colorMode
-
-	return modes and (modes[unit] or modes.default)
-end
-
-function ns:SetElementColorMode(unit, element, mode)
-	StoreNested(unit, "modes", element, mode)
-	ns:ApplyElementColors()
-end
-
-function ns:GetElementAlpha(unit, element)
-	local stored = ReadElement(unit, "alphas", element)
-
-	if stored then
-		return stored
-	end
-
-	local info = ns.Defaults.elements[element]
-
-	return (info and info.alpha) or 1
-end
-
-function ns:SetElementAlpha(unit, element, alpha)
-	StoreNested(unit, "alphas", element, alpha)
-	ns:ApplyElementColors()
-end
-
-local BACKGROUND_MODES = {
-	{ value = "black", label = "Black" },
-	{ value = "dark", label = "Darkened bar color" },
-	{ value = "custom", label = "Custom color" },
-}
-
-function ns:GetBackgroundModes()
-	return BACKGROUND_MODES
-end
-
-function ns:HasElementBackground(element)
-	local info = ns.Defaults.elements[element]
-	return info and info.background ~= nil
-end
-
-function ns:GetElementBackgroundMode(unit, element)
-	return ReadElement(unit, "bgModes", element) or ns.Defaults.elements[element].background
-end
-
-function ns:SetElementBackgroundMode(unit, element, mode)
-	StoreNested(unit, "bgModes", element, mode)
-	ns:ApplyElementColors()
-end
-
-function ns:GetElementBackgroundColor(unit, element)
-	local stored = ReadElement(unit, "bgColors", element) or EMPTY
-
-	return stored[1] or 0, stored[2] or 0, stored[3] or 0
-end
-
-function ns:SetElementBackgroundColor(unit, element, r, g, b)
-	StoreNested(unit, "bgColors", element, { r, g, b })
-	ns:ApplyElementColors()
-end
-
-function ns:GetElementBackgroundAlpha(unit, element)
-	return ReadElement(unit, "bgAlphas", element) or ns.Defaults.backgroundAlpha
-end
-
-function ns:SetElementBackgroundAlpha(unit, element, alpha)
-	StoreNested(unit, "bgAlphas", element, alpha)
-	ns:ApplyElementColors()
-end
-
-function ns:HasElementSize(element)
-	local info = ns.Defaults.elements[element]
-	return not not (info and info.size)
-end
-
-function ns:GetElementSize(unit, element)
-	local stored = ReadElement(unit, "sizes", element)
-	local info = ns.Defaults.elements[element]
-	local sizes = info and info.size
-
-	if stored then
-		return math.max(stored, sizes and sizes.min or 0)
-	end
-
-	return sizes and (sizes[unit] or sizes.default)
-end
-
-function ns:SetElementSize(unit, element, size)
-	for _, member in ipairs(element == "powerbar" and ns:GetSyncedKeys(unit) or { unit }) do
-		StoreGeometry(member, "sizes", element, size)
-	end
-end
-
-function ns:GetElementPosition(unit, element)
-	local info = ns.Defaults.elements[element]
-	local default = info and info.position
-	local x = default and default[1] or 0
-	local y = default and default[2] or 0
-	local position = ReadElement(unit, "positions", element)
-
-	if position then
-		x = position.x or x
-		y = position.y or y
-	end
-
-	return x, y
-end
-
-function ns:SetElementPosition(unit, element, axis, value)
-	local position = ReadNested(unit, "positions", element)
-
-	if not position then
-		position = {}
-		StoreNested(unit, "positions", element, position)
-	end
-
-	position[axis] = value
-	ns:DeferMethod(ns, "UpdatePixelGeometry", GeometryKey(unit))
-end
-
-function ns:SetElementOffset(unit, element, axis, value)
-	local offset = ReadNested(unit, "offsets", element)
-
-	if not offset then
-		offset = {}
-		StoreNested(unit, "offsets", element, offset)
-	end
-
-	offset[axis] = value
-	ns:DeferMethod(ns, "UpdatePixelGeometry", GeometryKey(unit))
-end
-
-function ns:GetTextFont(unit, element)
-	return ReadElement(unit, "fonts", element) or LSM:GetDefault("font")
-end
-
-function ns:SetTextFont(unit, element, font)
-	StoreNested(unit, "fonts", element, font)
-	ns:ApplyMedia()
-end
-
-function ns:GetTextFontSize(unit, element)
-	return ReadElement(unit, "fontSizes", element) or ns.Defaults.fontSize
-end
-
-function ns:SetTextFontSize(unit, element, size)
-	StoreNested(unit, "fontSizes", element, size)
-	ns:ApplyMedia()
-end
-
-function ns:GetTextOutline(unit, element)
-	return ReadElement(unit, "outlines", element) or ns.Defaults.fontOutline
-end
-
-function ns:SetTextOutline(unit, element, outline)
-	StoreNested(unit, "outlines", element, outline)
-	ns:ApplyMedia()
-end
-
-function ns:HasTextShadow(unit, element)
-	return not not ReadElement(unit, "shadows", element)
-end
-
-function ns:SetTextShadow(unit, element, shadow)
-	StoreNested(unit, "shadows", element, shadow)
-	ns:ApplyMedia()
-end
-
-function ns:IsTextSmooth(unit, element)
-	local smooth = ReadElement(unit, "smoothTexts", element)
-	if smooth == nil then
-		return ns.Defaults.fontSmooth
-	end
-
-	return smooth
-end
-
-function ns:SetTextSmooth(unit, element, smooth)
-	StoreNested(unit, "smoothTexts", element, smooth)
-	ns:ApplyMedia()
+	PlaceTab(ns:GetAttachTarget(frame, unit, "group", frame), clip, clip.text, ns:GetElementAnchor(unit, "group"), x, y, size)
 end
 
 local PORTRAIT_STYLES = {
@@ -1591,30 +884,12 @@ function ns:GetPortraitStyles()
 end
 
 function ns:GetPortraitStyle(unit)
-	return ReadElement(unit, "modes", "portrait") or PORTRAIT_STYLE_DEFAULT
+	return ns:ReadElement(unit, "modes", "portrait") or PORTRAIT_STYLE_DEFAULT
 end
 
 function ns:SetPortraitStyle(unit, value)
-	StoreNested(unit, "modes", "portrait", value)
+	ns:StoreNested(unit, "modes", "portrait", value)
 	ns:UpdateElements()
-end
-
-function ns:GetElementTag(unit, element)
-	local stored = ReadElement(unit, "tags", element)
-
-	if stored then
-		return stored
-	end
-
-	local info = ns.Defaults.elements[element]
-	local tags = info and info.tag
-
-	return tags and (tags[unit] or tags.default)
-end
-
-function ns:SetElementTag(unit, element, tagString)
-	StoreNested(unit, "tags", element, tagString)
-	ns:UpdateTags()
 end
 
 local function FindPriorityGroupIndex(key)
@@ -1666,7 +941,7 @@ function ns:RemovePriorityGroup(key)
 		table.remove(db.priorityGroups, index)
 	end
 
-	for _, stored in next, db.units or EMPTY do
+	for _, stored in next, db.units do
 		if stored.groups then
 			stored.groups[key] = nil
 		end
@@ -1688,11 +963,11 @@ local function SeedGroupMembers(unit, key)
 	end
 
 	if #members > 0 then
-		StoreNested(unit, "groups", key, members)
+		ns:StoreNested(unit, "groups", key, members)
 	end
 
 	if unit ~= ns.ALL_KEY then
-		StoreNested(unit, "linked", PRIORITY_SECTION, true)
+		ns:StoreNested(unit, "linked", PRIORITY_SECTION, true)
 	end
 end
 
@@ -1737,7 +1012,7 @@ local function PriorityStorageUnit(unit)
 end
 
 function ns:GetPriorityMembers(unit, key)
-	return ReadNested(PriorityStorageUnit(unit), "groups", key) or EMPTY
+	return ns:ReadNested(PriorityStorageUnit(unit), "groups", key) or EMPTY
 end
 
 local function FindMemberIndex(members, element)
@@ -1750,8 +1025,7 @@ end
 
 function ns:GetPriorityGroupOf(unit, element)
 	local storageUnit = PriorityStorageUnit(unit)
-	local stored = ns.db.units and ns.db.units[storageUnit]
-	local groups = stored and stored.groups
+	local groups = ns:ReadUnit(storageUnit, "groups")
 
 	if not groups then
 		return nil
@@ -1789,15 +1063,15 @@ function ns:AddPriorityMember(unit, key, element)
 	end
 
 	if previous then
-		members = ReadNested(storageUnit, "groups", previous)
+		members = ns:ReadNested(storageUnit, "groups", previous)
 		table.remove(members, FindMemberIndex(members, element))
 	end
 
-	members = ReadNested(storageUnit, "groups", key)
+	members = ns:ReadNested(storageUnit, "groups", key)
 
 	if not members then
 		members = {}
-		StoreNested(storageUnit, "groups", key, members)
+		ns:StoreNested(storageUnit, "groups", key, members)
 	end
 
 	members[#members + 1] = element
@@ -1806,7 +1080,7 @@ function ns:AddPriorityMember(unit, key, element)
 end
 
 function ns:RemovePriorityMember(unit, key, element)
-	local members = ReadNested(PriorityStorageUnit(unit), "groups", key)
+	local members = ns:ReadNested(PriorityStorageUnit(unit), "groups", key)
 	local index = members and FindMemberIndex(members, element)
 
 	if index then
@@ -1817,7 +1091,7 @@ function ns:RemovePriorityMember(unit, key, element)
 end
 
 function ns:MovePriorityMember(unit, key, element, delta)
-	local members = ReadNested(PriorityStorageUnit(unit), "groups", key)
+	local members = ns:ReadNested(PriorityStorageUnit(unit), "groups", key)
 	local index = members and FindMemberIndex(members, element)
 	local target = index and index + delta
 
@@ -2294,7 +1568,7 @@ local function PlaceIcon(frame, region, unit, element)
 
 	ApplyLevel(frame, region, unit, element)
 	region:ClearAllPoints()
-	ns:SetPoint(region, point, AttachTarget(frame, unit, element, frame), point, x, y)
+	ns:SetPoint(region, point, ns:GetAttachTarget(frame, unit, element, frame), point, x, y)
 	ns:SetSize(region, size, size)
 
 	return size
@@ -2317,7 +1591,7 @@ local function PlaceText(frame, text, unit, element)
 
 	text:ClearAllPoints()
 	text:SetJustifyH(point)
-	ns:SetPoint(text, point, AttachTarget(frame, unit, element, frame.healthBox), point, TextInset(point) + x, y)
+	ns:SetPoint(text, point, ns:GetAttachTarget(frame, unit, element, frame.healthBox), point, TextInset(point) + x, y)
 
 	if width > 0 then
 		ns:SetWidth(text, width)
@@ -2350,7 +1624,7 @@ function ns:PlaceElements(frame)
 
 	for _, info in ipairs(INDICATORS) do
 		PlaceIcon(frame, elements[info.key], unit, info.key)
-		PlaceDecor(frame, AttachTarget(frame, unit, info.key, frame), info, unit)
+		PlaceDecor(frame, ns:GetAttachTarget(frame, unit, info.key, frame), info, unit)
 	end
 
 	PlaceGroupTab(frame, unit)

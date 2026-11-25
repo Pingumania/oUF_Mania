@@ -97,26 +97,18 @@ local DISPEL_ROWS = {
 }
 
 local ELEMENTS = {
-	{ key = "healthbar", label = "Health bar", noShow = true, noOffset = true, extra = { "healthbarDispel" } },
-	{ key = "powerbar", label = "Power bar", bar = true, noShow = true, noOffset = true, extra = { "powerbarCost" } },
+	{ key = "healthbar", label = "Health bar", noShow = true, noOffset = true },
+	{ key = "powerbar", label = "Power bar", bar = true, noShow = true, noOffset = true },
 	{ key = CUSTOM_TEXT_SECTION, label = "Text", custom = true },
-	{ key = ns.PREDICTION_SECTION, label = "Health prediction", prediction = true,
-		extra = ns.PREDICTION_ELEMENTS },
-	{ key = "portrait", label = "Portrait", noOffset = true,
-		extra = { "portraitGap", "portraitMatch", "portraitMirror" } },
+	{ key = ns.PREDICTION_SECTION, label = "Health prediction", prediction = true },
+	{ key = "portrait", label = "Portrait", noOffset = true },
 	{
 		key = "castbar",
 		label = "Cast bar",
-		extra = {
-			"castbarIcon", "castbarIconGap", "castbarIconMatch", "castbarShield",
-			"castbarShieldGap", "castbarShieldMatch", "castbarLatency", "castbarWidth",
-			"castbarWidthMatch", "castbarText", "castbarTime", "castbarUninterruptible",
-		},
 	},
-	{ key = ns.AURA_SECTION, label = "Auras", auras = true,
-		extra = { ns.AURA_SWAP_KEY, ns.AURA_COUNT_KEY, ns.AURA_DURATION_KEY, ns.AURA_DURATION_SCALE_KEY } },
-	{ key = ns.CLASS_SLOT, label = "Class resource", bar = true, extra = { "classresourceWidth" } },
-	{ key = ns.POWER_SLOT, label = "Additional power", bar = true, extra = { "additionalpowerWidth" } },
+	{ key = ns.AURA_SECTION, label = "Auras", auras = true },
+	{ key = ns.CLASS_SLOT, label = "Class resource", bar = true },
+	{ key = ns.POWER_SLOT, label = "Additional power", bar = true },
 	{ key = "resting", label = "Resting icon" },
 	{ key = "combat", label = "Combat icon" },
 	{ key = "leader", label = "Leader icon" },
@@ -138,10 +130,8 @@ local ELEMENTS = {
 		label = "Threat glow",
 		sizeLabel = "Glow size",
 		noOffset = true,
-		extra = { "threatBorder" },
 	},
-	{ key = ns.DISPEL_SECTION, label = "Dispel highlight", noShow = true, noOffset = true,
-		extra = ns.DISPEL_ELEMENTS },
+	{ key = ns.DISPEL_SECTION, label = "Dispel highlight", noShow = true, noOffset = true },
 	{ key = ns.PRIORITY_SECTION, label = "Priority groups", priority = true },
 }
 
@@ -152,11 +142,6 @@ if C_SwingTimer then
 				key = "swingtimer",
 				label = "Swing timer",
 				bar = true,
-				extra = {
-					"swingtimerWidth", "swingtimerCombat", "swingtimerTime", "swingtimerSeparate",
-					"swingtimerGap",
-					"swingtimerMainHand", "swingtimerOffHand", "swingtimerRanged",
-				},
 			})
 			break
 		end
@@ -648,7 +633,7 @@ local function AddLinkRow(body, previous, element, units)
 		toggle = ns:CreateToggle(row, UNIT_LABELS[key], function()
 			return ns:IsElementLinked(key, element)
 		end, function(value)
-			ns:SetElementLinked(key, element, value)
+			ns:SetElementLinked({ key }, element, value)
 			ns:RefreshOptionsWindow()
 		end)
 
@@ -672,10 +657,7 @@ local function AddLinkRow(body, previous, element, units)
 	ns:SetWidth(inset, LINK_WIDTH)
 
 	local function SetAll(linked)
-		for _, key in ipairs(units) do
-			ns:SetElementLinked(key, element, linked)
-		end
-
+		ns:SetElementLinked(units, element, linked)
 		ns:RefreshOptionsWindow()
 	end
 
@@ -821,7 +803,7 @@ local function BuildElementPage(body, unit, info)
 		row = AddToggleRow(body, nil, "Use All units settings", function()
 			return ns:IsElementLinked(unit, info.key)
 		end, function(value)
-			ns:SetElementLinked(unit, info.key, value)
+			ns:SetElementLinked({ unit }, info.key, value)
 			ns:RefreshOptionsWindow()
 		end)
 	end
@@ -1330,7 +1312,7 @@ local function BuildPredictionPage(body, unit)
 		row = AddToggleRow(body, row, "Use All units settings", function()
 			return ns:IsElementLinked(unit, PREDICTION_SECTION)
 		end, function(value)
-			ns:SetElementLinked(unit, PREDICTION_SECTION, value)
+			ns:SetElementLinked({ unit }, PREDICTION_SECTION, value)
 			ns:RefreshOptionsWindow()
 		end)
 	end
@@ -1717,7 +1699,7 @@ local function BuildPriorityPage(body, unit)
 		AddToggleRow(links, nil, "Use All units settings", function()
 			return ns:IsElementLinked(unit, PRIORITY_SECTION)
 		end, function(value)
-			ns:SetElementLinked(unit, PRIORITY_SECTION, value)
+			ns:SetElementLinked({ unit }, PRIORITY_SECTION, value)
 			ResyncPriorityPages()
 			ns:RefreshOptionsWindow()
 		end)
@@ -2279,7 +2261,7 @@ local function BuildAurasPage(body, unit)
 		row = AddToggleRow(links, nil, "Use All units settings", function()
 			return ns:IsElementLinked(unit, AURA_SECTION)
 		end, function(value)
-			ns:SetElementLinked(unit, AURA_SECTION, value)
+			ns:SetElementLinked({ unit }, AURA_SECTION, value)
 			ns:DeferMethod(ns, "UpdateAuras")
 			ResyncAuraPages()
 			ns:RefreshOptionsWindow()
@@ -2592,7 +2574,7 @@ local function ResetAll()
 	ResetGeneral()
 	ResetCastbarStyles()
 	ns:ResetCustomTextElements()
-	ns.db.units = nil
+	ns.db.units = {}
 	ns:ResetPriorityGroups()
 
 	local page
@@ -2630,12 +2612,12 @@ local function ResetPage()
 		storageUnit = StorageUnit(unit.key, elementKey)
 	end
 
-	local stored = db.units and db.units[storageUnit]
+	local stored = db.units[storageUnit]
 
 	if selectedElement then
 		local keys = { elementKey }
 
-		for _, extra in ipairs(selectedElement.extra or EMPTY) do
+		for _, extra in ipairs(ns.ELEMENT_CHILDREN[selectedElement.key] or EMPTY) do
 			keys[#keys + 1] = extra
 		end
 
