@@ -20,11 +20,17 @@ Tags.lua
 Addon.lua
 Settings.lua
 Border.lua
+Threat.lua
+Indicators.lua
+Priority.lua
+Portrait.lua
 Elements.lua
 Auras.lua
 Dispel.lua
 Resources.lua
 Preview.lua
+Castbar.lua
+SwingTimer.lua
 Style.lua
 Units.lua
 

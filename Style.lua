@@ -10,23 +10,11 @@ local FONT_SIZE_MAX = 20
 
 local PREVIEW_UNIT = "player"
 
-local SWING_TIMER_KEY = "swingtimer"
-local SWING_COMBAT_KEY = "swingtimerCombat"
-local SWING_TIME_KEY = "swingtimerTime"
-local SWING_SEPARATE_KEY = "swingtimerSeparate"
-local SWING_GAP_KEY = "swingtimerGap"
-local SWING_BAR_KEYS = { "MainHand", "OffHand", "Ranged" }
-
 local HEALTH_BAR_KEY = "healthbar"
 local POWER_BAR_KEY = "powerbar"
 local POWER_COST_KEY = "powerbarCost"
 
-local CAST_COLOR = CreateColor(1, 0.7, 0)
-local CHANNEL_COLOR = CreateColor(0, 1, 0)
-
 local DARK_BACKGROUND = 0.3
-
-ns.SWING_BAR_KEYS = SWING_BAR_KEYS
 
 local OVER_INDICATOR_WIDTH = 6
 local OVER_INDICATOR_ALPHA = 0.8
@@ -121,41 +109,6 @@ local function BarPostUpdateColor(element, _, color)
 	end
 
 	ns:FollowBarColor(element)
-end
-
-local function UnitColor(unit)
-	if UnitIsPlayer(unit) then
-		local _, class = UnitClass(unit)
-		return issecretvalue(class) and C_ClassColor.GetClassColor(class) or oUF.colors.class[class]
-	end
-
-	return oUF.colors.reaction[UnitReaction(unit, "player")]
-end
-
-local function CastbarColor(element, unit)
-	local key = element.__owner.unitKey
-	local mode = ns:GetElementColorMode(key, "castbar")
-
-	if mode == "custom" then
-		element.customColor:SetRGB(ns:GetElementColor(key, "castbar"))
-		return element.customColor
-	elseif mode == "class" then
-		return UnitColor(unit) or CAST_COLOR
-	end
-
-	local name, _, _, _, _, _, _, _, isEmpowered = UnitChannelInfo(unit)
-
-	return (name and not isEmpowered) and CHANNEL_COLOR or CAST_COLOR
-end
-
-function ns:ApplyCastbarColor(element, unit, notInterruptible)
-	element.uninterruptibleColor:SetRGB(ns:GetElementColor(element.__owner.unitKey, "castbarUninterruptible"))
-	element:GetStatusBarTexture():SetVertexColorFromBoolean(notInterruptible, element.uninterruptibleColor, CastbarColor(element, unit))
-	ns:FollowBarColor(element)
-end
-
-local function CastbarPostCastStart(element, unit, _, notInterruptible)
-	ns:ApplyCastbarColor(element, unit, notInterruptible)
 end
 
 function ns:ApplyHealthWidth(frame, boxWidth)
@@ -278,7 +231,7 @@ local function ApplyTextFont(text, unit)
 	end
 end
 
-local function CreateText(parent, justify, unit, key)
+function ns:CreateText(parent, justify, unit, key)
 	local text = parent:CreateFontString(nil, "OVERLAY")
 	text.fontKey = key
 	ApplyTextFont(text, unit)
@@ -291,160 +244,6 @@ function ns:CreateBar(parent)
 	local bar = CreateFrame("StatusBar", nil, parent)
 	bar:SetStatusBarTexture(ns:GetTexture())
 	return bar
-end
-
-local function SwingTimerPostUpdate(element)
-	local frame = element.__owner
-	local count = 0
-
-	for _, key in ipairs(SWING_BAR_KEYS) do
-		if element[key]:IsShown() then
-			count = count + 1
-		end
-	end
-
-	if frame.swingCount ~= count then
-		frame.swingCount = count
-		ns:DeferMethod(ns, "UpdatePixelGeometry", frame.unitKey)
-	end
-end
-
-local swingFormatter
-
-local function CreateSwingFormatter()
-	local formatter = C_StringUtil.CreateSecondsFormatter()
-	formatter:SetDefaultAbbreviation(Enum.SecondsFormatterAbbreviation.OneLetter)
-	formatter:SetMinInterval(Enum.SecondsFormatterInterval.Seconds)
-	formatter:SetMillisecondsThreshold(60)
-	return formatter
-end
-
-local function CreateSwingBox(swingTimer)
-	local box = CreateFrame("Frame", nil, swingTimer)
-	box:SetFrameLevel(swingTimer:GetFrameLevel() + ns.FRAME_LEVEL.BASE)
-	ns:CreateBorder(box)
-	return box
-end
-
-local function CreateSwingTimer(frame)
-	local swingTimer = CreateFrame("Frame", nil, frame)
-	swingTimer:SetFrameLevel(frame:GetFrameLevel() + ns.FRAME_LEVEL.BASE)
-	swingTimer:Hide()
-
-	swingTimer.box = CreateSwingBox(swingTimer)
-	swingTimer.box:SetAllPoints()
-
-	swingFormatter = swingFormatter or CreateSwingFormatter()
-
-	local bar, time
-
-	for _, key in ipairs(SWING_BAR_KEYS) do
-		bar = ns:CreateBar(swingTimer)
-		bar:SetFrameLevel(swingTimer:GetFrameLevel() + ns.FRAME_LEVEL.BAR)
-		bar:SetMinMaxValues(0, 1)
-		bar.box = CreateSwingBox(swingTimer)
-		bar.box:Hide()
-		bar.backgroundKey = SWING_TIMER_KEY
-
-		time = CreateText(bar, "RIGHT", frame.unitKey, SWING_TIME_KEY)
-		time:SetPoint("RIGHT", bar, "RIGHT", -ns.TEXT_PADDING, 0)
-		time:Hide()
-		time.binding = C_DurationUtil.CreateDurationTextBinding()
-		time.binding:SetFormatter(swingFormatter)
-		time.binding:SetFontString(time)
-		time.binding:SetEnabled(false)
-		bar.timeText = time
-
-		swingTimer[key] = bar
-	end
-
-	swingTimer.PostUpdate = SwingTimerPostUpdate
-
-	return swingTimer
-end
-
-local function UpdateSwingTimerShown(frame)
-	local unit = frame.unitKey
-	local allowed = frame.swingInCombat
-		or not ns:IsElementShown(unit, SWING_COMBAT_KEY)
-		or ns:ShouldPreview(unit, SWING_TIMER_KEY)
-
-	frame.SwingTimer:SetShown(frame.swingPlaced and allowed)
-end
-
-local function OnSwingCombatChanged(frame, event)
-	frame.swingInCombat = event == "PLAYER_REGEN_DISABLED"
-	UpdateSwingTimerShown(frame)
-end
-
-function ns:ApplySwingTimerCombat(frame)
-	local unit = frame.unitKey
-
-	if ns:IsElementShown(unit, SWING_TIMER_KEY) and ns:IsElementShown(unit, SWING_COMBAT_KEY) then
-		frame.swingInCombat = UnitAffectingCombat("player")
-		frame:RegisterEvent("PLAYER_REGEN_DISABLED", OnSwingCombatChanged, true)
-		frame:RegisterEvent("PLAYER_REGEN_ENABLED", OnSwingCombatChanged, true)
-	else
-		frame.swingInCombat = nil
-		frame:UnregisterEvent("PLAYER_REGEN_DISABLED", OnSwingCombatChanged)
-		frame:UnregisterEvent("PLAYER_REGEN_ENABLED", OnSwingCombatChanged)
-	end
-
-	UpdateSwingTimerShown(frame)
-end
-
-function ns:ApplySwingTimerTime(frame)
-	local shown = ns:IsElementShown(frame.unitKey, SWING_TIME_KEY)
-
-	if frame.swingTimeShown == shown then
-		return
-	end
-
-	frame.swingTimeShown = shown
-	frame.swingCount = nil
-	frame:DisableElement("SwingTimer")
-
-	local bar
-
-	for _, key in ipairs(SWING_BAR_KEYS) do
-		bar = frame.SwingTimer[key]
-		bar.Time = shown and bar.timeText or nil
-		bar.timeText:SetShown(shown)
-
-		if not shown then
-			bar.timeText.binding:SetEnabled(false)
-		end
-	end
-end
-
-function ns:ApplySwingTimerSeparate(frame)
-	local separate = ns:IsElementShown(frame.unitKey, SWING_SEPARATE_KEY)
-
-	if frame.swingSeparate == separate then
-		return
-	end
-
-	frame.swingSeparate = separate
-	ns:DeferMethod(ns, "UpdatePixelGeometry", frame.unitKey)
-end
-
-local function GetSwingTimerHeight(frame)
-	local height = frame.swingCount * ns:GetElementSize(frame.unitKey, SWING_TIMER_KEY)
-
-	if frame.swingSeparate then
-		height = height + (frame.swingCount - 1)
-			* (ns.BAR_INSET + ns:GetElementSize(frame.unitKey, SWING_GAP_KEY))
-	end
-
-	return height
-end
-
-local function ApplySwingTimerColors(frame)
-	local unit = frame.unitKey
-
-	for _, key in ipairs(SWING_BAR_KEYS) do
-		frame.SwingTimer[key]:SetStatusBarColor(ns:GetElementColor(unit, SWING_TIMER_KEY .. key))
-	end
 end
 
 local function CreatePredictionBar(health, level)
@@ -564,7 +363,7 @@ function ns:ApplyElementColors()
 		ns:ApplyCastPreviewColor(frame)
 
 		if frame.SwingTimer then
-			ApplySwingTimerColors(frame)
+			ns:ApplySwingTimerColors(frame)
 		end
 
 		ApplyBackgrounds(frame)
@@ -636,210 +435,6 @@ local function PowerPostUpdate(element, unit, _, _, max)
 	ns:SetPowerShown(element.__owner, shown)
 end
 
-local function CastbarSlot(frame)
-	local unit = frame.unitKey
-
-	if not frame.Castbar then
-		return nil
-	elseif not ns:IsElementShown(unit, "castbar") and not ns:ShouldPreview(unit, "castbar") then
-		return nil
-	end
-
-	return frame.Castbar, ns:GetElementSize(unit, "castbar")
-end
-
-local SPARK_STYLES = {
-	{ value = "plunderstorm", label = "Plunderstorm", atlas = "plunderstorm-stormbar-spark",
-		ratio = 1.45 },
-	{ value = "modern", label = "Modern", atlas = "ui-castingbar-pip-2x", ratio = 0.4 },
-	{ value = "classic", label = "Classic",
-		texture = [[Interface\CastingBar\UI-CastingBar-Spark]], ratio = 1, scale = 2.2 },
-}
-
-function ns:GetSparkStyles()
-	return SPARK_STYLES
-end
-
-function ns:GetSparkStyle()
-	return ns.db.castbarSpark or SPARK_STYLES[1].value
-end
-
-function ns:SetSparkStyle(value)
-	ns.db.castbarSpark = value
-	ns:UpdatePixelGeometry()
-end
-
-function ns:IsSparkShown()
-	return not ns.db.castbarSparkHidden
-end
-
-function ns:SetSparkShown(shown)
-	ns.db.castbarSparkHidden = not shown or nil
-	ns:UpdatePixelGeometry()
-end
-
-local function ApplySparkStyle(spark, height)
-	local style = ns:FindOption(SPARK_STYLES, ns:GetSparkStyle()) or SPARK_STYLES[1]
-	local sparkHeight
-
-	if style.atlas then
-		spark:SetAtlas(style.atlas)
-	else
-		spark:SetTexture(style.texture)
-		spark:SetTexCoord(0, 1, 0, 1)
-	end
-
-	spark:SetAlpha(ns:IsSparkShown() and 1 or 0)
-	sparkHeight = height * (style.scale or 1)
-	ns:SetSize(spark, sparkHeight * style.ratio, sparkHeight)
-end
-
-local SHIELD_MEDIA = [[Interface\AddOns\oUF_Mania\Media\shield-]]
-
-local SHIELD_STYLES = {
-	{ value = "castbar", label = "Cast bar", width = 75, height = 89, canvas = 128 },
-	{ value = "tank", label = "Tank role", width = 16, height = 16, canvas = 16 },
-	{ value = "warning", label = "Timeline warning", width = 64, height = 64, canvas = 64 },
-	{ value = "groupmanager", label = "Group manager", width = 40, height = 40, canvas = 64 },
-	{ value = "grouporganizer", label = "Group organizer", width = 50, height = 50, canvas = 64 },
-	{ value = "nameplate", label = "Nameplate", width = 14, height = 16, canvas = 16 },
-}
-
-function ns:GetShieldStyles()
-	return SHIELD_STYLES
-end
-
-function ns:GetShieldStyle()
-	return ns.db.castbarShieldStyle or SHIELD_STYLES[1].value
-end
-
-function ns:SetShieldStyle(value)
-	ns.db.castbarShieldStyle = value
-	ns:UpdatePixelGeometry()
-end
-
-local function ApplyShieldStyle(holder, shield, size)
-	local style = ns:FindOption(SHIELD_STYLES, ns:GetShieldStyle()) or SHIELD_STYLES[1]
-
-	shield:SetTexture(SHIELD_MEDIA .. style.value, nil, nil, "TRILINEAR")
-	shield:SetTexCoord(0, style.width / style.canvas, 0, style.height / style.canvas)
-	ns:SetSize(holder, size * style.width / style.height, size)
-end
-
-local function PlaceCastbarIcon(frame, region, key, anchor, inset)
-	local unit = frame.unitKey
-	local x, y = ns:GetElementOffset(unit, key)
-	local gap = inset + ns:GetElementSize(unit, key .. "Gap") - 2 * ns.BORDER_SHADOW
-	local size = ns:GetElementSize(unit, ns:IsElementShown(unit, key .. "Match") and "castbar" or key)
-	local side = ns:GetElementAnchor(unit, key)
-
-	region:ClearAllPoints()
-
-	if side == "CENTER" then
-		ns:SetPoint(region, "CENTER", frame.Castbar, "CENTER", x, y)
-	elseif side == "RIGHT" then
-		ns:SetPoint(region, "LEFT", anchor, "RIGHT", gap + x, y)
-	else
-		ns:SetPoint(region, "RIGHT", anchor, "LEFT", -gap + x, y)
-	end
-
-	return size
-end
-
-local function PlaceCastbar(frame, _, placement, stackY)
-	local castbar = frame.Castbar
-
-	if not castbar then
-		return
-	end
-
-	local border = frame.castbarBorder
-	local detached = placement == ns.PLACEMENT_FREE
-	local boxed = detached or placement == ns.PLACEMENT_OUTSIDE
-
-	frame.castbarOutside = boxed
-	castbar.backgroundPanel = boxed and border.borderPanels[1] or nil
-
-	if not boxed then
-		border:Hide()
-	end
-
-	if not placement then
-		return
-	end
-
-	local unit = frame.unitKey
-	local height = ns:GetElementSize(unit, "castbar")
-	local anchor, inset, iconSize, shieldSize, shieldLevel
-
-	castbar:ClearAllPoints()
-
-	if boxed then
-		local width = ns:GetElementSize(unit, "castbarWidth")
-		local matchWidth = ns:IsElementShown(unit, "castbarWidthMatch")
-
-		border:ClearAllPoints()
-
-		if detached then
-			local x, y = ns:GetElementPosition(unit, "castbar")
-
-			ns:SetPoint(border, "BOTTOM", UIParent, "BOTTOM", x, y)
-			ns:SetWidth(border, matchWidth and ns:GetUnitSizes(unit) or width)
-		else
-			local x, y = ns:GetElementOffset(unit, "castbar")
-
-			ns:SetPoint(border, "TOPLEFT", frame, "BOTTOMLEFT", x, stackY + y)
-
-			if matchWidth then
-				ns:SetPoint(border, "TOPRIGHT", frame, "BOTTOMRIGHT", x, stackY + y)
-			else
-				ns:SetWidth(border, width)
-			end
-		end
-
-		ns:SetHeight(border, height + 2 * ns.BAR_INSET)
-		ns:SetBorderPanelSize(border, height)
-
-		if detached then
-			ns:SnapToPixelGrid(border)
-		end
-
-		border:SetShown(castbar:IsShown())
-
-		ns:SetPoint(castbar, "TOPLEFT", border, "TOPLEFT", ns.BAR_INSET, -ns.BAR_INSET)
-		ns:SetPoint(castbar, "BOTTOMRIGHT", border, "BOTTOMRIGHT", -ns.BAR_INSET, ns.BAR_INSET)
-
-		anchor, inset = border, 0
-	else
-		anchor, inset = castbar, ns.BAR_INSET
-	end
-
-	iconSize = PlaceCastbarIcon(frame, frame.castbarIconBorder, "castbarIcon", anchor, inset)
-	ns:SetSize(frame.castbarIconBorder, iconSize + 2 * ns.BAR_INSET, iconSize + 2 * ns.BAR_INSET)
-	ns:SetBorderPanelSize(frame.castbarIconBorder, iconSize)
-
-	shieldSize = PlaceCastbarIcon(frame, frame.castbarShieldHolder, "castbarShield", anchor, inset)
-
-	if ns:GetElementAnchor(unit, "castbarShield") == "CENTER" then
-		shieldLevel = frame:GetFrameLevel() + ns.FRAME_LEVEL.OVERLAY
-	else
-		shieldLevel = frame:GetFrameLevel() + ns.FRAME_LEVEL.BAR
-	end
-
-	frame.castbarShieldHolder:SetFrameLevel(shieldLevel)
-	ApplyShieldStyle(frame.castbarShieldHolder, castbar.Shield, shieldSize)
-
-	ApplySparkStyle(castbar.Spark, height)
-
-	local textWidth = ns:GetElementWidth(unit, "castbarText")
-
-	if textWidth > 0 then
-		ns:SetWidth(castbar.Text, textWidth)
-	else
-		castbar.Text:SetWidth(0)
-	end
-end
-
 local function ResourceSlot(frame, key)
 	if not ns:IsResourceSlotFilled(frame, key) then
 		return nil
@@ -848,121 +443,11 @@ local function ResourceSlot(frame, key)
 	return ns:GetResourceSlotRegion(frame, key), ns:GetElementSize(frame.unitKey, key)
 end
 
-local function SwingTimerSlot(frame)
-	local unit = frame.unitKey
-
-	if not frame.SwingTimer or not frame.swingCount or frame.swingCount == 0 then
-		return nil
-	elseif not ns:IsElementShown(unit, SWING_TIMER_KEY) and not ns:ShouldPreview(unit, SWING_TIMER_KEY) then
-		return nil
-	end
-
-	return frame.SwingTimer, GetSwingTimerHeight(frame)
-end
-
-local swingAnchors = {}
-
-local function PlaceSwingTimer(frame, _, placement, stackY)
-	local swingTimer = frame.SwingTimer
-
-	if not swingTimer then
-		return
-	elseif not placement then
-		frame.swingPlaced = false
-		swingTimer:Hide()
-		return
-	end
-
-	local unit = frame.unitKey
-	local height = ns:GetElementSize(unit, SWING_TIMER_KEY)
-	local separate = frame.swingSeparate
-	local gap = ns:GetElementSize(unit, SWING_GAP_KEY) - ns.BAR_INSET
-	local count = 0
-	local x, y, previous, bar, box, above
-
-	swingTimer:ClearAllPoints()
-
-	if placement == ns.PLACEMENT_FREE then
-		x, y = ns:GetElementPosition(unit, SWING_TIMER_KEY)
-		ns:SetPoint(swingTimer, "BOTTOM", UIParent, "BOTTOM", x, y)
-		ns:SetWidth(swingTimer, ns:GetElementSize(unit, SWING_TIMER_KEY .. "Width"))
-	elseif placement == ns.PLACEMENT_ABOVE then
-		x, y = ns:GetElementOffset(unit, SWING_TIMER_KEY)
-		above = frame.headerBar:IsShown() and frame.headerBar or frame
-		ns:SetPoint(swingTimer, "BOTTOMLEFT", above, "TOPLEFT", x, ns.BORDER_GAP + y)
-		ns:SetPoint(swingTimer, "BOTTOMRIGHT", above, "TOPRIGHT", x, ns.BORDER_GAP + y)
-	else
-		x, y = ns:GetElementOffset(unit, SWING_TIMER_KEY)
-		ns:SetPoint(swingTimer, "TOPLEFT", frame, "BOTTOMLEFT", x, stackY + y)
-		ns:SetPoint(swingTimer, "TOPRIGHT", frame, "BOTTOMRIGHT", x, stackY + y)
-	end
-
-	ns:SetHeight(swingTimer, GetSwingTimerHeight(frame) + 2 * ns.BAR_INSET)
-
-	if placement == ns.PLACEMENT_FREE then
-		ns:SnapToPixelGrid(swingTimer)
-	end
-
-	swingTimer.box:SetShown(not separate)
-
-	for _, key in ipairs(SWING_BAR_KEYS) do
-		bar = swingTimer[key]
-		box = bar.box
-		box:SetShown(separate and bar:IsShown())
-		bar.backgroundPanel = nil
-
-		if bar:IsShown() and separate then
-			bar:ClearAllPoints()
-			box:ClearAllPoints()
-
-			if previous then
-				ns:SetPoint(box, "TOPLEFT", previous, "BOTTOMLEFT", 0, -gap)
-				ns:SetPoint(box, "TOPRIGHT", previous, "BOTTOMRIGHT", 0, -gap)
-			else
-				ns:SetPoint(box, "TOPLEFT", swingTimer, "TOPLEFT", 0, 0)
-				ns:SetPoint(box, "TOPRIGHT", swingTimer, "TOPRIGHT", 0, 0)
-			end
-
-			ns:SetHeight(box, height + 2 * ns.BAR_INSET)
-			ns:SetPoint(bar, "TOPLEFT", box, "TOPLEFT", ns.BAR_INSET, -ns.BAR_INSET)
-			ns:SetPoint(bar, "TOPRIGHT", box, "TOPRIGHT", -ns.BAR_INSET, -ns.BAR_INSET)
-			ns:SetHeight(bar, height)
-			ns:SetBorderDividers(box, nil, nil, height)
-			bar.backgroundPanel = box.borderPanels[1]
-			previous = box
-		elseif bar:IsShown() then
-			bar:ClearAllPoints()
-
-			if previous then
-				ns:SetPoint(bar, "TOPLEFT", previous, "BOTTOMLEFT", 0, 0)
-				ns:SetPoint(bar, "TOPRIGHT", previous, "BOTTOMRIGHT", 0, 0)
-			else
-				ns:SetPoint(bar, "TOPLEFT", swingTimer, "TOPLEFT", ns.BAR_INSET, -ns.BAR_INSET)
-				ns:SetPoint(bar, "TOPRIGHT", swingTimer, "TOPRIGHT", -ns.BAR_INSET, -ns.BAR_INSET)
-			end
-
-			ns:SetHeight(bar, height)
-			count = count + 1
-			swingAnchors[count] = bar
-			previous = bar
-		end
-	end
-
-	ns:SetBorderDividers(swingTimer.box, swingAnchors, count - 1, height)
-
-	for index = 1, count do
-		swingAnchors[index].backgroundPanel = swingTimer.box.borderPanels[index]
-	end
-
-	frame.swingPlaced = true
-	UpdateSwingTimerShown(frame)
-end
-
 local STACK = {
 	{ key = ns.POWER_SLOT, Slot = ResourceSlot, Place = ns.PlaceResourceSlot },
 	{ key = ns.CLASS_SLOT, Slot = ResourceSlot, Place = ns.PlaceResourceSlot },
-	{ key = "castbar", Slot = CastbarSlot, Place = PlaceCastbar },
-	{ key = SWING_TIMER_KEY, Slot = SwingTimerSlot, Place = PlaceSwingTimer },
+	{ key = "castbar", Slot = ns.CastbarSlot, Place = ns.PlaceCastbar },
+	{ key = "swingtimer", Slot = ns.SwingTimerSlot, Place = ns.PlaceSwingTimer },
 }
 
 local stackRegions = {}
@@ -1323,11 +808,12 @@ local function Style(self, unit)
 	local texts = {}
 
 	for _, element in ipairs(ns.TEXT_ELEMENTS) do
-		self.elements[element] = CreateText(healthOverlay, ns:GetElementAnchor(self.unitKey, element), self.unitKey, element)
+		self.elements[element] = ns:CreateText(healthOverlay, ns:GetElementAnchor(self.unitKey, element), self.unitKey, element)
 		texts[#texts + 1] = self.elements[element]
 	end
 
 	ns:CreateIndicators(self)
+	ns:CreateThreat(self)
 	ns:CreateGroupTab(self)
 
 	if unit == "player" then
@@ -1336,83 +822,12 @@ local function Style(self, unit)
 		self.elements.resting = resting
 
 		if C_SwingTimer then
-			self.SwingTimer = CreateSwingTimer(self)
-
-			for _, key in ipairs(SWING_BAR_KEYS) do
-				self.backgroundBars[#self.backgroundBars + 1] = self.SwingTimer[key]
-			end
-			ApplySwingTimerColors(self)
-
-			for _, key in ipairs(SWING_BAR_KEYS) do
-				texts[#texts + 1] = self.SwingTimer[key].timeText
-			end
+			ns:CreateSwingTimer(self, texts)
 		end
 	end
 
 	if ns:HasElement(self.unitKey, "castbar") then
-		local castbar = ns:CreateBar(self)
-		castbar:SetFrameLevel(self:GetFrameLevel() + ns.FRAME_LEVEL.BAR)
-		castbar.customColor = CreateColor(1, 1, 1)
-		castbar.uninterruptibleColor = CreateColor(1, 1, 1)
-		castbar.backgroundKey = "castbar"
-		castbar.PostCastStart = CastbarPostCastStart
-		castbar.PostCastInterruptible = CastbarPostCastStart
-
-		local border = CreateFrame("Frame", nil, self)
-		border:SetFrameLevel(self:GetFrameLevel() + ns.FRAME_LEVEL.BASE)
-		ns:CreateBorder(border)
-		border:SetShown(castbar:IsShown())
-
-		castbar:HookScript("OnShow", function()
-			border:SetShown(self.castbarOutside)
-		end)
-
-		castbar:HookScript("OnHide", function()
-			border:Hide()
-		end)
-
-		self.castbarBorder = border
-
-		local castbarText = CreateText(castbar, "LEFT", self.unitKey, "castbarText")
-		castbarText:SetPoint("LEFT", castbar, "LEFT", ns.TEXT_PADDING, 0)
-		castbar.Text = castbarText
-
-		local castbarTime = CreateText(castbar, "RIGHT", self.unitKey, "castbarTime")
-		castbarTime:SetPoint("RIGHT", castbar, "RIGHT", -ns.TEXT_PADDING, 0)
-		castbar.Time = castbarTime
-
-		local spark = castbar:CreateTexture(nil, "OVERLAY")
-		spark:SetBlendMode("ADD")
-		spark:SetPoint("CENTER", castbar:GetStatusBarTexture(), "RIGHT", 0, 0)
-		castbar.Spark = spark
-
-		local shieldHolder = CreateFrame("Frame", nil, castbar)
-		shieldHolder:SetFrameLevel(self:GetFrameLevel() + ns.FRAME_LEVEL.BAR)
-		self.castbarShieldHolder = shieldHolder
-
-		local shield = shieldHolder:CreateTexture(nil, "ARTWORK")
-		shield:SetAllPoints()
-		castbar.Shield = shield
-
-		local iconBorder = CreateFrame("Frame", nil, castbar)
-		iconBorder:SetFrameLevel(self:GetFrameLevel() + ns.FRAME_LEVEL.BAR_FILL)
-		ns:CreateBorder(iconBorder)
-		self.castbarIconBorder = iconBorder
-
-		local icon = iconBorder:CreateTexture(nil, "ARTWORK")
-		ns:SetPoint(icon, "TOPLEFT", iconBorder, "TOPLEFT", ns.BAR_INSET, -ns.BAR_INSET)
-		ns:SetPoint(icon, "BOTTOMRIGHT", iconBorder, "BOTTOMRIGHT", -ns.BAR_INSET, ns.BAR_INSET)
-		icon:SetTexCoord(ns.ICON_ZOOM, 1 - ns.ICON_ZOOM, ns.ICON_ZOOM, 1 - ns.ICON_ZOOM)
-		castbar.Icon = icon
-		castbar.SafeZone = castbar:CreateTexture(nil, "BACKGROUND")
-
-		self.Castbar = castbar
-		self.backgroundBars[#self.backgroundBars + 1] = castbar
-
-		texts[#texts + 1] = castbarText
-		texts[#texts + 1] = castbarTime
-
-		self.elements.castbar = castbar
+		ns:CreateCastbar(self, texts)
 	end
 
 	styled[self] = texts
@@ -1524,7 +939,7 @@ function ns:CreateLiveTextElement(key)
 	local text
 
 	for frame, texts in next, styled do
-		text = CreateText(frame.healthOverlay, ns:GetElementAnchor(frame.unitKey, key), frame.unitKey, key)
+		text = ns:CreateText(frame.healthOverlay, ns:GetElementAnchor(frame.unitKey, key), frame.unitKey, key)
 		frame.elements[key] = text
 		texts[#texts + 1] = text
 	end
@@ -1589,11 +1004,11 @@ function ns:ApplyMedia()
 		end
 
 		if frame.SwingTimer and texture then
-			for _, key in ipairs(SWING_BAR_KEYS) do
+			for _, key in ipairs(ns.SWING_BAR_KEYS) do
 				frame.SwingTimer[key]:SetStatusBarTexture(texture)
 			end
 
-			ApplySwingTimerColors(frame)
+			ns:ApplySwingTimerColors(frame)
 		end
 
 		ns:ApplyResourceMedia(frame, texture)
