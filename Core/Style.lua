@@ -1013,6 +1013,8 @@ function ns:ApplyMedia()
 			end
 		end
 
+		ns:PlaceElements(frame)
+
 		if frame.__unit then
 			frame:UpdateTags()
 		end

@@ -99,6 +99,11 @@ function ns:ApplyTags(frame)
 	end
 end
 
+local HEALTH_RESERVE_TEXT = "00000"
+
+local measure = UIParent:CreateFontString()
+measure:Hide()
+
 local function TextInset(point)
 	if point == "LEFT" then
 		return ns.TEXT_PADDING
@@ -131,7 +136,7 @@ function ns:PlaceElements(frame)
 	local unit = frame.unitKey
 	local elements = frame.elements
 
-	local healthPoint = PlaceText(frame, elements.health, unit, "health")
+	local healthPoint, healthWidth = PlaceText(frame, elements.health, unit, "health")
 	local namePoint, nameWidth = PlaceText(frame, elements.name, unit, "name")
 
 	for _, key in ipairs(ns.CUSTOM_TEXT_ELEMENTS) do
@@ -139,7 +144,13 @@ function ns:PlaceElements(frame)
 	end
 
 	if nameWidth == 0 and namePoint == "LEFT" and healthPoint == "RIGHT" then
-		ns:SetPoint(elements.name, "RIGHT", elements.health, "LEFT", -ns.TEXT_PADDING, 0)
+		if healthWidth == 0 then
+			measure:SetFont(elements.health:GetFont())
+			measure:SetText(HEALTH_RESERVE_TEXT)
+			healthWidth = measure:GetUnboundedStringWidth()
+		end
+
+		ns:SetPoint(elements.name, "RIGHT", elements.health, "RIGHT", -(healthWidth + ns.TEXT_PADDING), 0)
 	end
 
 	ns:PlaceIndicators(frame)
