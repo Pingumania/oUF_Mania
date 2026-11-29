@@ -123,14 +123,83 @@ function ns:StoreNested(unit, group, field, value)
 	ns.db.units[unit][group][field] = value
 end
 
+local USE_DEFAULT = "useDefault"
+
+local function UseDefaultKey(group, element)
+	return group .. ":" .. element
+end
+
+local function FollowsShared(unit, group, element)
+	return unit ~= ns.ALL_KEY and SHARED_GROUPS[group] and not ns:ReadNested(unit, USE_DEFAULT, UseDefaultKey(group, element))
+end
+
 function ns:ReadElement(unit, group, element)
 	local stored = ns:ReadNested(unit, group, element)
 
-	if stored == nil and SHARED_GROUPS[group] and unit ~= ns.ALL_KEY then
+	if stored == nil and FollowsShared(unit, group, element) then
 		return ns:ReadNested(ns.ALL_KEY, group, element)
 	end
 
 	return stored
+end
+
+function ns:IsSharedGroup(group)
+	return not not SHARED_GROUPS[group]
+end
+
+function ns:IsOverridden(unit, group, element)
+	return unit ~= ns.ALL_KEY and ns:IsSharedGroup(group)
+		and (ns:ReadNested(unit, group, element) ~= nil or not FollowsShared(unit, group, element))
+end
+
+function ns:IsChanged(unit, group, element)
+	if ns:ReadNested(unit, group, element) ~= nil then
+		return true
+	end
+
+	return FollowsShared(unit, group, element) and ns:ReadNested(ns.ALL_KEY, group, element) ~= nil
+end
+
+function ns:GetOverrideUnits(group, element)
+	local units = {}
+
+	for _, unit in ipairs(ns.UNIT_KEYS) do
+		if ns:IsOverridden(unit, group, element) then
+			units[#units + 1] = unit
+		end
+	end
+
+	return units
+end
+
+local function RefreshFields(unit)
+	ns:ApplyMedia()
+	ns:UpdateElements()
+	ns:ApplyElementColors()
+	ns:UpdateTags()
+	ns:DeferMethod(ns, "UpdatePixelGeometry", unit ~= ns.ALL_KEY and unit or nil)
+end
+
+function ns:ClearOverrides(unit, fields)
+	for _, field in ipairs(fields) do
+		ns:StoreNested(unit, field[1], field[2], nil)
+		ns:StoreNested(unit, USE_DEFAULT, UseDefaultKey(field[1], field[2]), nil)
+	end
+
+	RefreshFields(unit)
+end
+
+function ns:ResetToDefaults(unit, fields)
+	local group, element
+
+	for _, field in ipairs(fields) do
+		group, element = field[1], field[2]
+		ns:StoreNested(unit, group, element, nil)
+		ns:StoreNested(unit, USE_DEFAULT, UseDefaultKey(group, element), unit ~= ns.ALL_KEY and SHARED_GROUPS[group]
+			and ns:ReadNested(ns.ALL_KEY, group, element) ~= nil or nil)
+	end
+
+	RefreshFields(unit)
 end
 
 local function Info(element)
