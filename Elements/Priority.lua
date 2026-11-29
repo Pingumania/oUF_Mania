@@ -138,6 +138,22 @@ local function WritablePriorityUnit(unit)
 	return unit
 end
 
+function ns:HasOwnPriorityMembers(unit)
+	return unit ~= ns.ALL_KEY and ns:ReadUnit(unit, "groups") ~= nil
+end
+
+function ns:ClearPriorityMembers(unit)
+	ns:StoreUnit(unit, "groups", nil)
+	ns:UpdateElements()
+end
+
+function ns:CopyPriorityMembers(fromUnit, toUnit)
+	local groups = ns:ReadUnit(fromUnit, "groups")
+
+	ns:StoreUnit(toUnit, "groups", groups and CopyTable(groups) or nil)
+	ns:UpdateElements()
+end
+
 function ns:GetPriorityMembers(unit, key)
 	return ns:ReadNested(PriorityStorageUnit(unit), "groups", key) or EMPTY
 end
@@ -221,6 +237,10 @@ function ns:MovePriorityMember(unit, key, element, delta)
 	local members = ns:ReadNested(WritablePriorityUnit(unit), "groups", key)
 	local index = members and FindMemberIndex(members, element)
 	local target = index and index + delta
+
+	while target and members[target] and unit ~= ns.ALL_KEY and not ns:HasElement(unit, members[target]) do
+		target = target + delta
+	end
 
 	if index and target >= 1 and target <= #members then
 		members[index], members[target] = members[target], members[index]

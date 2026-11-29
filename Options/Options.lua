@@ -391,6 +391,11 @@ local function ShowMarks()
 	end
 
 	for _, card in ipairs(root.cards) do
+		if card.whole and card.whole.Own(root.unit) then
+			card.canReset = card.canReset or card.whole.Reset ~= nil
+			card.canShare = card.canShare or card.whole.Share ~= nil
+		end
+
 		card.CopyButton:SetShown(card.CanCopy())
 		card.ResetButton:SetShown(card.canReset)
 		card.ShareButton:SetShown(card.canShare)
@@ -453,28 +458,44 @@ local function CopyButtonText(count)
 	return count == 1 and "Copy to 1 unit" or string.format("Copy to %d units", count)
 end
 
-local function AddSection(body, title, noCopy)
+local function AddSection(body, title, noCopy, whole)
 	local root = body.root or body
 	local card = ns:CreateSectionCard(body, title, function()
 		ReflowBody(body)
 	end)
 
 	card.fields = {}
+	card.whole = whole
 	card.CopyButton = ns:CreateIconButton(card.Header, ns.ICON_COPY, function(button)
 		ns:ShowChecklistMenu(button, CopyTargets(root), CopyButtonText, function(units)
 			ns:CopySection(root.unit, units, card.fields)
+
+			if whole then
+				for _, unit in ipairs(units) do
+					whole.Copy(root.unit, unit)
+				end
+			end
+
 			AfterReset()
 		end)
 	end, "Copy to other units")
 	card.copyable = not noCopy and root.unit ~= ALL_KEY
 
 	function card.CanCopy()
-		return card.copyable and #card.fields > 0 and #CopyTargets(root) > 0
+		return card.copyable and (#card.fields > 0 or whole ~= nil) and #CopyTargets(root) > 0
 	end
 	card.ResetButton = CreateUndoButton(card.Header, OWN_COLOR, "Reset this section to defaults", function()
+		if whole and whole.Reset then
+			whole.Reset(root.unit)
+		end
+
 		ResetFields(root.unit, card.fields)
 	end)
 	card.ShareButton = CreateUndoButton(card.Header, SHARED_COLOR, "Use Shared settings for this section", function()
+		if whole and whole.Share then
+			whole.Share(root.unit)
+		end
+
 		ShareFields(root.unit, card.fields)
 	end)
 	card.buttons = { card.CopyButton, card.ResetButton, card.ShareButton }
@@ -1422,16 +1443,6 @@ local function AddDescriptionRow(body, previous, text)
 	return row
 end
 
-local function AddHeaderRow(body, previous, label)
-	local row = CreateRow(body, previous, nil, ROW_HEIGHT)
-	local header = ns:CreateSectionHeader(row, label)
-
-	ns:SetPoint(header, "TOPLEFT", row, "TOPLEFT", LABEL_INSET, 0)
-	ns:SetPoint(header, "TOPRIGHT", row, "TOPRIGHT", -LABEL_INSET, 0)
-
-	return row
-end
-
 local function BuildPredictionPage(body, unit)
 	local row = AddDescriptionRow(body, nil, PREDICTION_DESCRIPTION)
 
@@ -1683,8 +1694,8 @@ end
 
 local PRIORITY_SECTION = ns.PRIORITY_SECTION
 local PRIORITY_DESCRIPTION = "Only one indicator in a group is shown at a time. The one highest in "
-	.. "the list wins, and the rest stay hidden while it is visible. Groups themselves are shared "
-	.. "by every unit, but which indicators are in them, and in what order, is set per unit."
+	.. "the list wins, and the rest stay hidden while it is visible. Every unit has the same groups. "
+	.. "Which indicators are in them, and their order, follow Shared until you change them for a unit."
 
 local function ElementLabel(key)
 	for _, info in ipairs(ELEMENTS) do
@@ -1708,6 +1719,20 @@ local function ResyncPriorityPages()
 	ResyncPages(PRIORITY_SECTION)
 end
 
+local PRIORITY_WHOLE = {
+	Own = function(unit)
+		return ns:HasOwnPriorityMembers(unit)
+	end,
+	Share = function(unit)
+		ns:ClearPriorityMembers(unit)
+		ResyncPriorityPages()
+	end,
+	Copy = function(fromUnit, toUnit)
+		ns:CopyPriorityMembers(fromUnit, toUnit)
+		ResyncPriorityPages()
+	end,
+}
+
 local function BuildPriorityPage(body, unit)
 	local groups = ns:GetPriorityGroups()
 
@@ -1718,7 +1743,9 @@ local function BuildPriorityPage(body, unit)
 
 		if body.selectedGroupKey then
 			for _, element in ipairs(ns:GetPriorityMembers(unit, body.selectedGroupKey)) do
-				entries[#entries + 1] = { key = element, label = ElementLabel(element) }
+				if unit == ALL_KEY or ns:HasElement(unit, element) then
+					entries[#entries + 1] = { key = element, label = ElementLabel(element) }
+				end
 			end
 		end
 
@@ -1751,12 +1778,13 @@ local function BuildPriorityPage(body, unit)
 		body.members:SetShown(hasGroup)
 		body.list:SetShown(hasGroup)
 		body.list:SetEntries(MemberEntries())
+		body.listRow:SetHeight(math.max(body.list:GetHeight(), 1))
+		ReflowBody(body.members)
 
 		body.contentHeight = body.description:GetHeight() + PAGE_GAP + body.strip:GetHeight()
 
 		if hasGroup then
-			body.contentHeight = body.contentHeight + PAGE_GAP + body.members:GetHeight()
-				+ PAGE_GAP + body.list:GetHeight()
+			body.contentHeight = body.contentHeight + PAGE_GAP + body.members.contentHeight
 		end
 
 		FitBody(body)
@@ -1816,6 +1844,8 @@ local function BuildPriorityPage(body, unit)
 
 	local addButton, addDropdown, addRow
 
+	AddSection(members, "Indicators", false, PRIORITY_WHOLE)
+
 	AddControlRow(members, nil, "Add indicator", DROPDOWN_OFFSET, function(controlRow)
 		local dropdown = ns:CreateDropdown(controlRow, Candidates, function()
 			return body.pendingElement
@@ -1846,9 +1876,9 @@ local function BuildPriorityPage(body, unit)
 	addDropdown:ClearAllPoints()
 	addDropdown:SetPoint("RIGHT", addButton, "LEFT", -(TAG_BUTTON_OFFSET + 4 + addDropdown.IncrementButton:GetWidth()), 0)
 
-	members:SetHeight(members.contentHeight)
+	body.listRow = CreateRow(members, nil, nil, 1)
 
-	body.list = ns:CreateOrderedList(body, TAG_BUTTON_RIGHT, function(key, delta)
+	body.list = ns:CreateOrderedList(body.listRow, TAG_BUTTON_RIGHT, function(key, delta)
 		ns:MovePriorityMember(unit, body.selectedGroupKey, key, delta)
 		ResyncPriorityPages()
 	end, function(key)
@@ -1857,7 +1887,7 @@ local function BuildPriorityPage(body, unit)
 		ResyncPriorityPages()
 		ns:RefreshOptionsWindow()
 	end)
-	body.list:SetPoint("TOP", members, "BOTTOM", 0, -PAGE_GAP)
+	body.list:SetPoint("TOP", body.listRow, "TOP", 0, 0)
 
 	function body:Resync()
 		if not PriorityGroupLabel(body.selectedGroupKey) then
@@ -1963,12 +1993,14 @@ local function BuildAuraFields(fields, unit, key, Reflow, Rebuild)
 		return options
 	end
 
+	AddSection(fields, "General", true)
+
 	local row = AddToggleRow(fields, nil, "Show", Get("shown"), Set("shown"))
 	local from
 
 	TagRestrictedRows(fields, 1)
 
-	row = RegisterControl(fields, AddHeaderRow(fields, row, "Filter"))
+	AddSection(fields, "Filter", true)
 	local filterText
 
 	local function UpdateFilterText()
@@ -2029,7 +2061,7 @@ local function BuildAuraFields(fields, unit, key, Reflow, Rebuild)
 
 	TagShownRows(fields, from, IsHarmful)
 
-	row = RegisterControl(fields, AddHeaderRow(fields, row, "Layout"))
+	AddSection(fields, "Layout", true)
 
 	from = #fields.controls + 1
 	row = AddToggleRow(fields, row, "Detached", Get("detached"), Set("detached", true))
@@ -2043,21 +2075,23 @@ local function BuildAuraFields(fields, unit, key, Reflow, Rebuild)
 	end)
 	TagShownRows(fields, from, IsAttached)
 
-	row = AddDropdownRow(fields, row, "Anchor point", AnchorOptions(AURA_SECTION), Get("point"), Set("point"))
-
 	from = #fields.controls + 1
-	row = AddAxisRows(fields, row, "Offset", OFFSET_MIN, OFFSET_MAX, function()
-		return ns:GetAuraValue(unit, key, "x"), ns:GetAuraValue(unit, key, "y")
-	end, function(axis, value)
-		ns:SetAuraValue(unit, key, axis, value)
+	row = AddAnchorRow(fields, row, "Anchor", OFFSET_MIN, OFFSET_MAX, function()
+		return ns:GetAuraValue(unit, key, "point"), ns:GetAuraValue(unit, key, "x"), ns:GetAuraValue(unit, key, "y")
+	end, function(point, x, y)
+		ns:SetAuraValue(unit, key, "point", point)
+		ns:SetAuraValue(unit, key, "x", x)
+		ns:SetAuraValue(unit, key, "y", y)
 	end)
 	TagShownRows(fields, from, IsAttached)
 
 	from = #fields.controls + 1
-	row = AddAxisRows(fields, row, "Position", POSITION_MIN, POSITION_MAX, function()
-		return ns:GetAuraValue(unit, key, "posX"), ns:GetAuraValue(unit, key, "posY")
-	end, function(axis, value)
-		ns:SetAuraValue(unit, key, "pos" .. axis:upper(), value)
+	row = AddAnchorRow(fields, row, "Anchor", POSITION_MIN, POSITION_MAX, function()
+		return ns:GetAuraValue(unit, key, "point"), ns:GetAuraValue(unit, key, "posX"), ns:GetAuraValue(unit, key, "posY")
+	end, function(point, x, y)
+		ns:SetAuraValue(unit, key, "point", point)
+		ns:SetAuraValue(unit, key, "posX", x)
+		ns:SetAuraValue(unit, key, "posY", y)
 	end)
 	TagShownRows(fields, from, IsDetached)
 
@@ -2072,7 +2106,7 @@ local function BuildAuraFields(fields, unit, key, Reflow, Rebuild)
 	row = AddDropdownRow(fields, row, "Sort by", ns.AURA_SORTS, Get("sort"), Set("sort"))
 	row = AddDropdownRow(fields, row, "Sort direction", ns.AURA_DIRECTIONS, Get("reverse"), Set("reverse"))
 
-	row = RegisterControl(fields, AddHeaderRow(fields, row, "Icon"))
+	AddSection(fields, "Icon", true)
 	local iconFrom = #fields.controls + 1
 	row = AddToggleRow(fields, row, "Cooldown spiral", Get("cooldown"), Set("cooldown", true))
 
@@ -2132,6 +2166,20 @@ local function BuildAuraFields(fields, unit, key, Reflow, Rebuild)
 	AddToggleRow(fields, row, "Use Blizzard countdown text", Get("countdown"), Set("countdown"))
 	TagRestrictedRows(fields, iconFrom)
 end
+
+local AURA_WHOLE = {
+	Own = function(unit)
+		return unit ~= ALL_KEY and ns:HasOwnAuraGroups(unit)
+	end,
+	Reset = function(unit)
+		ns:ResetAuraGroups(unit)
+		ResyncAuraPages()
+	end,
+	Copy = function(fromUnit, toUnit)
+		ns:CopyAuraGroups(fromUnit, toUnit)
+		ResyncAuraPages()
+	end,
+}
 
 local function BuildAurasPage(body, unit)
 	local storageUnit = unit
@@ -2261,9 +2309,9 @@ local function BuildAurasPage(body, unit)
 	local links = CreateBody(body)
 	body.links = links
 
+	AddSection(links, "Auras", false, AURA_WHOLE)
 	AddShownRow(links, nil, "Debuffs first on hostile units", storageUnit, ns.AURA_SWAP_KEY)
-
-	links:SetHeight(links.contentHeight)
+	ReflowBody(links)
 
 	body.strip = ns:CreateEditableTabStrip(body, PAGE_WIDTH, SelectGroup, CreateGroup, RenameGroup, DeleteGroup)
 	body.strip:SetPoint("TOPLEFT", links, "BOTTOMLEFT", 0, -PAGE_GAP)
@@ -2271,12 +2319,13 @@ local function BuildAurasPage(body, unit)
 	local footer = CreateBody(body)
 	body.footer = footer
 
-	local row = AddHeaderRow(footer, nil, "Text")
-	row = AddFontRows(footer, row, storageUnit, ns.AURA_COUNT_KEY, "stack ")
+	AddSection(footer, "Text")
+
+	local row = AddFontRows(footer, nil, storageUnit, ns.AURA_COUNT_KEY, "stack ")
 	row = AddFontRows(footer, row, storageUnit, ns.AURA_DURATION_KEY, "duration ")
 	AddShownRow(footer, row, "Scale duration with icon size", storageUnit, ns.AURA_DURATION_SCALE_KEY)
 	TagRestrictedRows(footer, 1)
-	footer:SetHeight(footer.contentHeight)
+	ReflowBody(footer)
 
 	function body:Resync()
 		local groups = ns:GetAuraGroups(unit)
@@ -2465,6 +2514,11 @@ local function PageKeys(element)
 end
 
 local function PageHasOwn(unit, element)
+	if element and ((element.key == AURA_SECTION and ns:HasOwnAuraGroups(unit))
+		or (element.key == PRIORITY_SECTION and ns:HasOwnPriorityMembers(unit))) then
+		return true
+	end
+
 	if not element then
 		for _, field in ipairs(FRAME_FIELDS) do
 			if unit ~= ALL_KEY and ns:ReadUnit(unit, field) ~= nil then

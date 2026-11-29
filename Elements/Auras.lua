@@ -261,6 +261,20 @@ function ns:GetAuraValue(unit, key, field)
 	return Value(group or EMPTY, field)
 end
 
+function ns:HasOwnAuraGroups(unit)
+	return StoredGroups(unit) ~= nil
+end
+
+function ns:ResetAuraGroups(unit)
+	ns:StoreUnit(unit, "auras", nil)
+	ns:DeferMethod(ns, "UpdateAuras")
+end
+
+function ns:CopyAuraGroups(fromUnit, toUnit)
+	ns:StoreUnit(toUnit, "auras", CopyTable(Groups(fromUnit)))
+	ns:DeferMethod(ns, "UpdateAuras")
+end
+
 function ns:SetAuraValue(unit, key, field, value)
 	local group = FindGroup(WritableGroups(unit), key)
 
