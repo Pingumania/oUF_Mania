@@ -42,10 +42,12 @@ for token, color in next, BLIZZARD_POWER_COLORS do
 end
 
 local DEFAULT_PROFILE = "Default"
+local DB_VERSION = 2
 
 local KNOWN_ROOT_KEYS = {
 	profiles = true,
 	profileKeys = true,
+	version = true,
 }
 
 local function PruneUnknownKeys()
@@ -56,80 +58,11 @@ local function PruneUnknownKeys()
 	end
 end
 
-local LEGACY_BAR_COLORS = {
-	{ element = "healthbar", mode = "healthColorMode", color = "healthCustomColor" },
-	{ element = "powerbar", mode = "powerColorMode" },
-}
-
-local function MigrateBarColors()
-	local db = ns.db
-	local units = { ns.ALL_KEY, unpack(ns.UNIT_KEYS) }
-	local mode, color
-
-	for _, legacy in ipairs(LEGACY_BAR_COLORS) do
-		mode = db[legacy.mode]
-		color = legacy.color and db[legacy.color]
-
-		for _, unit in ipairs(units) do
-			if mode then
-				ns:SetElementColorMode(unit, legacy.element, mode)
-			end
-
-			if color then
-				ns:SetElementColor(unit, legacy.element, unpack(color))
-			end
-		end
-
-		db[legacy.mode] = nil
-
-		if legacy.color then
-			db[legacy.color] = nil
-		end
-	end
-end
-
-local function MigratePowerHeight()
-	for _, stored in next, ns.db.units do
-		if stored.power then
-			stored.sizes = stored.sizes or {}
-			stored.sizes.powerbar = stored.power
-			stored.power = nil
-		end
-	end
-end
-
-local BACKGROUND_ELEMENTS = {
-	"healthbar", "powerbar", "castbar", "classresource", "additionalpower", "swingtimer",
-}
-
-local function MigrateBackgroundAlpha()
-	local db = ns.db
-	local alpha = db.backgroundAlpha
-
-	if not alpha then
-		return
-	end
-
-	for _, unit in ipairs({ ns.ALL_KEY, unpack(ns.UNIT_KEYS) }) do
-		for _, element in ipairs(BACKGROUND_ELEMENTS) do
-			ns:SetElementBackgroundAlpha(unit, element, alpha)
-		end
-	end
-
-	db.backgroundAlpha = nil
-end
-
-local function MigratePartyGrowth()
-	local stored = ns.db.units.party
-
-	if stored and stored.vertical ~= nil then
-		stored.growth = stored.vertical and "DOWN" or "RIGHT"
-		stored.vertical = nil
-	end
-end
-
 function ns:OnLoad()
-	oUF_ManiaDB = oUF_ManiaDB or {}
+	if not oUF_ManiaDB or oUF_ManiaDB.version ~= DB_VERSION then
+		oUF_ManiaDB = { version = DB_VERSION }
+	end
+
 	oUF_ManiaDB.profiles = oUF_ManiaDB.profiles or {}
 	oUF_ManiaDB.profileKeys = oUF_ManiaDB.profileKeys or {}
 	PruneUnknownKeys()
@@ -141,11 +74,6 @@ function ns:OnLoad()
 	oUF_ManiaDB.profiles[profileName] = oUF_ManiaDB.profiles[profileName] or {}
 	ns.db = oUF_ManiaDB.profiles[profileName]
 	ns.db.units = ns.db.units or {}
-
-	MigrateBarColors()
-	MigratePowerHeight()
-	MigrateBackgroundAlpha()
-	MigratePartyGrowth()
 
 	ns:RebuildTextElements()
 	ns:SeedDefaultPriorityGroup()

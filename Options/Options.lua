@@ -106,10 +106,7 @@ if C_SwingTimer then
 	end
 end
 
-local LINK_PADDING = 12
-local LINK_WIDTH = TAG_BUTTON_RIGHT + LINK_PADDING
-local LINK_LINE_HEIGHT = 30
-local LINK_BUTTON_WIDTH = 60
+local ADD_BUTTON_WIDTH = 60
 
 local EMPTY = {}
 
@@ -144,12 +141,6 @@ local ALPHA_PERCENT_MAX = 100
 local SIZE_ROWS = {
 	{ label = "Frame width", field = "width", min = 40, max = 400 },
 	{ label = "Frame height", field = "height", min = 16, max = 100 },
-}
-
-local SYNC_OPTIONS = {
-	{ key = "playerTarget", label = "Sync player and target sizes" },
-	{ key = "smallFrames", label = "Sync pet, focus and target of target sizes" },
-	{ key = "mirrorPosition", label = "Mirror player and target positions" },
 }
 
 local window
@@ -538,20 +529,11 @@ local function BuildGeneralPage(body)
 		ns:SetIconTagSize(value)
 	end)
 
-	row = AddSliderRow(body, row, "Inner shade size", ns.SHADE_SIZE_MIN, ns.SHADE_SIZE_MAX, function()
+	AddSliderRow(body, row, "Inner shade size", ns.SHADE_SIZE_MIN, ns.SHADE_SIZE_MAX, function()
 		return ns:GetShadeSize()
 	end, function(value)
 		ns:SetShadeSize(value)
 	end)
-
-	for _, sync in ipairs(SYNC_OPTIONS) do
-		row = AddToggleRow(body, row, sync.label, function()
-			return ns:IsSyncEnabled(sync.key)
-		end, function(value)
-			ns:SetSyncEnabled(sync.key, value)
-			ns:RefreshOptionsWindow()
-		end)
-	end
 end
 
 local function BuildFramePage(body, unit)
@@ -638,79 +620,6 @@ local function ApplyRowState(entry)
 	SetRowEnabled(entry, not entry.locked and (not entry.IsEnabled or entry.IsEnabled()))
 end
 
-local function AddLinkRow(body, previous, element, units)
-	local available = LINK_WIDTH - 2 * LINK_PADDING
-	local top = 2 * LINK_PADDING + BUTTON_HEIGHT
-	local row = CreateRow(body, previous, nil, LINK_LINE_HEIGHT)
-
-	local inset = ns:CreateInset(body)
-	ns:SetPoint(inset, "TOPLEFT", row, "TOPLEFT", 0, 0)
-	ns:SetPoint(inset, "BOTTOMLEFT", row, "BOTTOMLEFT", 0, LINK_PADDING)
-
-	local header = ns:CreateSectionHeader(row, "Applies to")
-	header.Divider:Hide()
-	ns:SetHeight(header, BUTTON_HEIGHT)
-	ns:SetPoint(header, "TOPLEFT", inset, "TOPLEFT", LINK_PADDING, -LINK_PADDING)
-	ns:SetPoint(header, "TOPRIGHT", inset, "TOPRIGHT", -LINK_PADDING, -LINK_PADDING)
-	ns:SetPoint(header.Title, "LEFT", header, "LEFT", 0, 0)
-
-	local toggles = {}
-	local x, line, toggleHeight = 0, 0, LINK_LINE_HEIGHT
-	local toggle, toggleWidth
-
-	for index, key in ipairs(units) do
-		toggle = ns:CreateToggle(row, UNIT_LABELS[key], function()
-			return ns:IsElementLinked(key, element)
-		end, function(value)
-			ns:SetElementLinked({ key }, element, value)
-			ns:RefreshOptionsWindow()
-		end)
-
-		toggleWidth = toggle:GetWidth() + toggle.Text:GetStringWidth() + 2
-		toggleHeight = toggle:GetHeight()
-
-		if x > 0 and x + toggleWidth > available then
-			x, line = 0, line + 1
-		end
-
-		ns:SetPoint(toggle, "TOPLEFT", row, "TOPLEFT", LINK_PADDING + x + toggleWidth - toggle:GetWidth(), -(top + line * LINK_LINE_HEIGHT))
-
-		x = x + toggleWidth + LINK_PADDING
-		toggles[index] = toggle
-	end
-
-	local rowHeight = top + line * LINK_LINE_HEIGHT + toggleHeight + 2 * LINK_PADDING
-
-	body.contentHeight = body.contentHeight + rowHeight - LINK_LINE_HEIGHT
-	ns:SetHeight(row, rowHeight)
-	ns:SetWidth(inset, LINK_WIDTH)
-
-	local function SetAll(linked)
-		ns:SetElementLinked(units, element, linked)
-		ns:RefreshOptionsWindow()
-	end
-
-	local none = ns:CreateButton(header, "None", function()
-		SetAll(false)
-	end)
-	none:SetSize(LINK_BUTTON_WIDTH, BUTTON_HEIGHT)
-	ns:SetPoint(none, "RIGHT", header, "RIGHT", 0, 0)
-
-	local all = ns:CreateButton(header, "All", function()
-		SetAll(true)
-	end)
-	all:SetSize(LINK_BUTTON_WIDTH, BUTTON_HEIGHT)
-	ns:SetPoint(all, "RIGHT", none, "LEFT", -6, 0)
-
-	body.refreshers[#body.refreshers + 1] = function()
-		for index, key in ipairs(units) do
-			toggles[index]:SetValue(ns:IsElementLinked(key, element))
-		end
-	end
-
-	return RegisterControl(body, row)
-end
-
 local function StorageUnit(unit, element)
 	if unit ~= ALL_KEY then
 		return unit
@@ -784,45 +693,6 @@ local function AddCastbarIconRows(body, row, storageUnit, key, noun, sides)
 	end)
 
 	return AddSideRows(body, row, storageUnit, key, noun:gsub("^%l", string.upper), sides, "Match " .. noun .. " to cast bar height", IsShown)
-end
-
-local function AddUnitLinkRow(body, previous, unit, section, OnChanged)
-	local units = ns:GetElementUnits(section)
-
-	if #units < 2 then
-		return previous
-	elseif unit == ALL_KEY then
-		return AddLinkRow(body, previous, section, units)
-	end
-
-	return AddToggleRow(body, previous, "Use All units settings", function()
-		return ns:IsElementLinked(unit, section)
-	end, function(value)
-		ns:SetElementLinked({ unit }, section, value)
-
-		if OnChanged then
-			OnChanged()
-		end
-
-		ns:RefreshOptionsWindow()
-	end)
-end
-
-local function LockLinkedRows(body, first, unit, section)
-	if unit == ALL_KEY or #ns:GetElementUnits(section) < 2 then
-		return
-	end
-
-	local last = #body.controls
-
-	body.refreshers[#body.refreshers + 1] = function()
-		local linked = ns:IsElementLinked(unit, section)
-
-		for index = first, last do
-			body.controls[index].locked = linked
-			ApplyRowState(body.controls[index])
-		end
-	end
 end
 
 local DETAIL_ROWS = {
@@ -1029,12 +899,8 @@ local function BuildElementPage(body, unit, info)
 		return not IsDetached()
 	end
 
-	row = AddUnitLinkRow(body, nil, unit, info.key)
-
-	local first = #body.controls + 1
-
 	if not info.noShow then
-		row = AddShownRow(body, row, "Show", storageUnit, info.key, function()
+		row = AddShownRow(body, nil, "Show", storageUnit, info.key, function()
 			ReflowBody(body)
 		end)
 	end
@@ -1187,8 +1053,6 @@ local function BuildElementPage(body, unit, info)
 	end
 
 	ReflowBody(body)
-
-	LockLinkedRows(body, first, unit, info.key)
 end
 
 local PREDICTION_SECTION = ns.PREDICTION_SECTION
@@ -1237,15 +1101,9 @@ local function BuildPredictionPage(body, unit)
 	local storageUnit = StorageUnit(unit, PREDICTION_SECTION)
 	local row = AddDescriptionRow(body, nil, PREDICTION_DESCRIPTION)
 
-	row = AddUnitLinkRow(body, row, unit, PREDICTION_SECTION)
-
-	local first = #body.controls + 1
-
 	for _, element in ipairs(ns.PREDICTION_ELEMENTS) do
 		row = AddPredictionRows(body, row, storageUnit, element)
 	end
-
-	LockLinkedRows(body, first, unit, PREDICTION_SECTION)
 end
 
 local function CustomTextEntries()
@@ -1509,7 +1367,6 @@ local function BuildPriorityPage(body, unit)
 		body.list:SetEntries(MemberEntries())
 
 		body.contentHeight = body.description:GetHeight() + PAGE_GAP + body.strip:GetHeight()
-			+ PAGE_GAP + body.links:GetHeight()
 
 		if hasGroup then
 			body.contentHeight = body.contentHeight + PAGE_GAP + body.members:GetHeight()
@@ -1566,17 +1423,8 @@ local function BuildPriorityPage(body, unit)
 	body.strip = ns:CreateEditableTabStrip(body, PAGE_WIDTH, SelectGroup, CreateGroup, RenameGroup, DeleteGroup)
 	body.strip:SetPoint("TOPLEFT", body.description, "BOTTOMLEFT", -LABEL_INSET, -PAGE_GAP)
 
-	local links = CreateBody(body)
-	links:SetPoint("TOPLEFT", body.strip, "BOTTOMLEFT", 0, -PAGE_GAP)
-	links:SetPoint("RIGHT", body, "RIGHT", 0, 0)
-	body.links = links
-
-	AddUnitLinkRow(links, nil, unit, PRIORITY_SECTION, ResyncPriorityPages)
-
-	links:SetHeight(links.contentHeight)
-
 	local members = CreateBody(body)
-	members:SetPoint("TOPLEFT", links, "BOTTOMLEFT", 0, -PAGE_GAP)
+	members:SetPoint("TOPLEFT", body.strip, "BOTTOMLEFT", 0, -PAGE_GAP)
 	members:SetPoint("RIGHT", body, "RIGHT", 0, 0)
 	body.members = members
 
@@ -1600,7 +1448,7 @@ local function BuildPriorityPage(body, unit)
 				ns:RefreshOptionsWindow()
 			end
 		end)
-		addButton:SetSize(LINK_BUTTON_WIDTH, BUTTON_HEIGHT)
+		addButton:SetSize(ADD_BUTTON_WIDTH, BUTTON_HEIGHT)
 
 		return dropdown
 	end, function(dropdown)
@@ -1635,16 +1483,7 @@ local function BuildPriorityPage(body, unit)
 	end
 
 	body.refreshers[#body.refreshers + 1] = function()
-		local editable = unit == ALL_KEY or not ns:IsElementLinked(unit, PRIORITY_SECTION)
-
-		for _, entry in ipairs(members.controls) do
-			SetRowEnabled(entry, editable)
-		end
-
-		addButton:SetEnabled(editable and body.pendingElement ~= nil)
-		body.list:SetEnabled(editable)
-
-		RefreshRows(links)
+		addButton:SetEnabled(body.pendingElement ~= nil)
 
 		RefreshRows(members)
 	end
@@ -1914,22 +1753,11 @@ local function BuildAurasPage(body, unit)
 
 	body.fieldsByKey = {}
 
-	local function IsLinked()
-		return unit ~= ALL_KEY and ns:IsElementLinked(unit, AURA_SECTION)
-	end
-
 	local function Entries()
-		local entries = ns:GetAuraGroups(unit)
-
-		for _, entry in ipairs(entries) do
-			entry.locked = IsLinked() or nil
-		end
-
-		return entries
+		return ns:GetAuraGroups(unit)
 	end
 
-	local function LockRows(section, from)
-		local linked = IsLinked()
+	local function LockRows(section)
 		local secret = ns:AreAurasSecret()
 		local entry
 
@@ -1937,7 +1765,7 @@ local function BuildAurasPage(body, unit)
 			entry = section.controls[index]
 
 			if entry.control then
-				entry.locked = linked and index >= (from or 1) or secret and entry.restricted
+				entry.locked = secret and entry.restricted
 				ApplyRowState(entry)
 			end
 		end
@@ -2018,7 +1846,7 @@ local function BuildAurasPage(body, unit)
 	end
 
 	local function CreateGroup(label)
-		if not (IsLinked() or ns:AreAurasSecret()) then
+		if not ns:AreAurasSecret() then
 			body.selectedGroupKey = ns:AddAuraGroup(unit, label)
 		end
 
@@ -2047,18 +1875,7 @@ local function BuildAurasPage(body, unit)
 	local links = CreateBody(body)
 	body.links = links
 
-	local function OnLinkChanged()
-		ns:DeferMethod(ns, "UpdateAuras")
-		ResyncAuraPages()
-	end
-
-	local row = AddUnitLinkRow(links, nil, unit, AURA_SECTION, OnLinkChanged)
-
-	local swapFrom = #links.controls + 1
-
-	TagRestrictedRows(links, 1)
-
-	AddShownRow(links, row, "Debuffs first on hostile units", storageUnit, ns.AURA_SWAP_KEY)
+	AddShownRow(links, nil, "Debuffs first on hostile units", storageUnit, ns.AURA_SWAP_KEY)
 
 	links:SetHeight(links.contentHeight)
 
@@ -2068,7 +1885,7 @@ local function BuildAurasPage(body, unit)
 	local footer = CreateBody(body)
 	body.footer = footer
 
-	row = AddHeaderRow(footer, nil, "Text")
+	local row = AddHeaderRow(footer, nil, "Text")
 	row = AddFontRows(footer, row, storageUnit, ns.AURA_COUNT_KEY, "stack ")
 	row = AddFontRows(footer, row, storageUnit, ns.AURA_DURATION_KEY, "duration ")
 	AddShownRow(footer, row, "Scale duration with icon size", storageUnit, ns.AURA_DURATION_SCALE_KEY)
@@ -2095,7 +1912,7 @@ local function BuildAurasPage(body, unit)
 			RefreshRows(section)
 		end
 
-		LockRows(links, swapFrom)
+		LockRows(links)
 		LockRows(footer)
 		body.strip:SetEntries(Entries(), body.selectedGroupKey)
 		Layout()
@@ -2208,20 +2025,10 @@ local function GetListButton(index)
 	return button
 end
 
-local function ListLabel(unit, entry)
-	if entry.element and unit ~= ALL_KEY and ns:IsElementLinked(unit, entry.element.key) then
-		return entry.label .. " *"
-	end
-
-	return entry.label
-end
-
 function RefreshListLabels()
-	local unit = UNITS[unitIndex].key
-
 	for _, button in ipairs(buttons) do
 		if button:IsShown() then
-			button.Label:SetText(ListLabel(unit, button.entry))
+			button.Label:SetText(button.entry.label)
 		end
 	end
 end
@@ -2251,7 +2058,7 @@ local function BuildList()
 	for index, entry in ipairs(entries) do
 		button = GetListButton(index)
 		button.entry = entry
-		button.Label:SetText(ListLabel(unit.key, entry))
+		button.Label:SetText(entry.label)
 		button.element = entry.element
 		button:ClearAllPoints()
 
@@ -2309,7 +2116,6 @@ local function ResetGeneral()
 	db.texture = nil
 	db.iconSize = nil
 	db.shadeSize = nil
-	db.sync = nil
 	db.questIcon = nil
 	db.roleIcon = nil
 	db.pvpIcon = nil

@@ -6,7 +6,7 @@ local EMPTY = {}
 
 ns.ALL_KEY = "all"
 ns.ELEMENT_GROUPS = {
-	"elements", "offsets", "anchors", "widths", "sizes", "tags", "linked", "levels", "colors",
+	"elements", "offsets", "anchors", "widths", "sizes", "tags", "levels", "colors",
 	"alphas", "placements", "modes", "pixels", "positions", "fonts", "fontSizes", "outlines",
 	"shadows", "smoothTexts", "bgModes", "bgColors", "bgAlphas", "layouts", "attachments",
 }
@@ -38,13 +38,10 @@ ns.ELEMENT_CHILDREN = {
 	[ns.DISPEL_SECTION] = ns.DISPEL_ELEMENTS,
 }
 
-local LINK_SECTIONS = {}
-
-for section, children in next, ns.ELEMENT_CHILDREN do
-	for _, child in ipairs(children) do
-		LINK_SECTIONS[child] = section
-	end
-end
+local SHARED_GROUPS = {
+	colors = true, alphas = true, modes = true, fonts = true, outlines = true, shadows = true,
+	smoothTexts = true, bgModes = true, bgColors = true, bgAlphas = true, layouts = true,
+}
 
 ns.PLACEMENT_INSIDE = "inside"
 ns.PLACEMENT_OUTSIDE = "outside"
@@ -89,23 +86,10 @@ local SIZE_ORDER = { "targettarget", "player", "target", "focus", "pet", "party"
 
 ns.UNIT_KEYS = { "player", "target", "targettarget", "focus", "pet", "party", "boss" }
 
-local MIRROR_SYNC = "mirrorPosition"
-local MIRROR_LEADER = "player"
-
-local MIRROR_PAIR = {
-	player = "target",
-	target = "player",
-}
-
 local HIDDEN_POWER_UNITS = {
 	pet = true,
 	focus = true,
 	targettarget = true,
-}
-
-local SYNC_GROUPS = {
-	playerTarget = { "player", "target" },
-	smallFrames = { "pet", "focus", "targettarget" },
 }
 
 function ns:FindOption(options, value)
@@ -140,11 +124,13 @@ function ns:StoreNested(unit, group, field, value)
 end
 
 function ns:ReadElement(unit, group, element)
-	if ns:IsElementLinked(unit, element) then
-		unit = ns.ALL_KEY
+	local stored = ns:ReadNested(unit, group, element)
+
+	if stored == nil and SHARED_GROUPS[group] and unit ~= ns.ALL_KEY then
+		return ns:ReadNested(ns.ALL_KEY, group, element)
 	end
 
-	return ns:ReadNested(unit, group, element)
+	return stored
 end
 
 local function Info(element)
@@ -219,79 +205,13 @@ function ns:GetUnitSizes(key)
 	return ns:ReadUnit(key, "width") or defaults.width, ns:ReadUnit(key, "height") or defaults.height
 end
 
-function ns:IsSyncEnabled(name)
-	local db = ns.db
-
-	return not not (db.sync and db.sync[name])
-end
-
-function ns:GetSyncedKeys(key)
-	local members
-
-	for name, units in next, SYNC_GROUPS do
-		if ns:IsSyncEnabled(name) then
-			for _, member in ipairs(units) do
-				if member == key then
-					members = units
-					break
-				end
-			end
-		end
-	end
-
-	return members
-end
-
 function ns:SetUnitSize(key, field, value)
 	if field == "width" then
 		value = ns:SnapWidthToPips(key, value)
 	end
 
-	local members = ns:GetSyncedKeys(key)
-
-	if members then
-		for _, member in ipairs(members) do
-			ns:StoreUnit(member, field, value)
-		end
-	else
-		ns:StoreUnit(key, field, value)
-	end
-
-	ns:DeferMethod(ns, "UpdatePixelGeometry", not members and key or nil)
-end
-
-function ns:SetSyncEnabled(name, enabled)
-	local db = ns.db
-
-	db.sync = db.sync or {}
-	db.sync[name] = enabled
-
-	if name == MIRROR_SYNC then
-		if enabled then
-			local x, y = ns:GetUnitOffset(MIRROR_LEADER)
-
-			ns:StoreUnit(MIRROR_PAIR[MIRROR_LEADER], "posX", -x)
-			ns:StoreUnit(MIRROR_PAIR[MIRROR_LEADER], "posY", y)
-		end
-
-		ns:DeferMethod(ns, "UpdatePositions")
-		return
-	end
-
-	if enabled then
-		local units = SYNC_GROUPS[name]
-		local width, height = ns:GetUnitSizes(units[1])
-		local power = ns:GetElementSize(units[1], "powerbar")
-
-		for index = 2, #units do
-			ns:StoreUnit(units[index], "width", width)
-			ns:StoreUnit(units[index], "height", height)
-		end
-
-		ns:SetElementSize(units[1], "powerbar", power)
-	end
-
-	ns:DeferMethod(ns, "UpdatePixelGeometry")
+	ns:StoreUnit(key, field, value)
+	ns:DeferMethod(ns, "UpdatePixelGeometry", key)
 end
 
 function ns:IsUnitPowerShown(key)
@@ -360,15 +280,7 @@ function ns:GetUnitOffset(key)
 end
 
 function ns:SetUnitOffset(key, axis, value)
-	local field = axis == "x" and "posX" or "posY"
-	local mirrored = ns:IsSyncEnabled(MIRROR_SYNC) and MIRROR_PAIR[key]
-
-	ns:StoreUnit(key, field, value)
-
-	if mirrored then
-		ns:StoreUnit(mirrored, field, axis == "x" and -value or value)
-	end
-
+	ns:StoreUnit(key, axis == "x" and "posX" or "posY", value)
 	ns:DeferMethod(ns, "UpdatePositions")
 end
 
@@ -428,22 +340,6 @@ function ns:HasElement(unit, element)
 	local units = ns.ELEMENT_UNITS[element]
 
 	return not units or not not units[unit]
-end
-
-function ns:IsElementLinked(unit, element)
-	return unit ~= ns.ALL_KEY and ns:ReadNested(unit, "linked", LINK_SECTIONS[element] or element) == true
-end
-
-function ns:SetElementLinked(units, element, linked)
-	for _, unit in ipairs(units) do
-		ns:StoreNested(unit, "linked", LINK_SECTIONS[element] or element, linked or nil)
-	end
-
-	ns:ApplyMedia()
-	ns:UpdateElements()
-	ns:ApplyElementColors()
-	ns:UpdateTags()
-	ns:DeferMethod(ns, "UpdatePixelGeometry", #units == 1 and units[1] or nil)
 end
 
 function ns:IsElementShown(unit, element)
@@ -614,18 +510,7 @@ function ns:GetElementSize(unit, element)
 end
 
 function ns:SetElementSize(unit, element, size)
-	local members = element == "powerbar" and ns:GetSyncedKeys(unit)
-
-	if not members then
-		ns:StoreGeometry(unit, "sizes", element, size)
-		return
-	end
-
-	for _, member in ipairs(members) do
-		ns:StoreNested(member, "sizes", element, size)
-	end
-
-	ns:DeferMethod(ns, "UpdatePixelGeometry")
+	ns:StoreGeometry(unit, "sizes", element, size)
 end
 
 function ns:GetElementColor(unit, element)

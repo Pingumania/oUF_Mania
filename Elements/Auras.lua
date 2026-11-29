@@ -160,20 +160,12 @@ local function GroupKey(id)
 	return AURA_PREFIX .. id
 end
 
-local function StorageUnit(unit)
-	if ns:IsElementLinked(unit, AURA_SECTION) then
-		return ns.ALL_KEY
-	end
-
-	return unit
-end
-
 local function StoredGroups(unit)
-	return ns:ReadUnit(StorageUnit(unit), "auras")
+	return ns:ReadUnit(unit, "auras")
 end
 
 local function Groups(unit)
-	return StoredGroups(unit) or UNIT_GROUPS[StorageUnit(unit)] or EMPTY
+	return StoredGroups(unit) or UNIT_GROUPS[unit] or EMPTY
 end
 
 local function IsPreviewed(unit)
@@ -204,12 +196,10 @@ end
 
 local function WritableGroups(unit)
 	local groups = StoredGroups(unit)
-	local key
 
 	if not groups then
-		key = StorageUnit(unit)
-		groups = CopyTable(UNIT_GROUPS[key] or EMPTY)
-		ns:StoreUnit(key, "auras", groups)
+		groups = CopyTable(UNIT_GROUPS[unit] or EMPTY)
+		ns:StoreUnit(unit, "auras", groups)
 	end
 
 	return groups

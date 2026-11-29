@@ -92,10 +92,6 @@ local function SeedGroupMembers(unit, key)
 	if #members > 0 then
 		ns:StoreNested(unit, "groups", key, members)
 	end
-
-	if unit ~= ns.ALL_KEY then
-		ns:StoreNested(unit, "linked", PRIORITY_SECTION, true)
-	end
 end
 
 function ns:SeedDefaultPriorityGroup()
@@ -106,10 +102,6 @@ function ns:SeedDefaultPriorityGroup()
 	local key = ns:AddPriorityGroup(DEFAULT_GROUP_LABEL)
 
 	SeedGroupMembers(ns.ALL_KEY, key)
-
-	for _, unit in ipairs(ns.UNIT_KEYS) do
-		SeedGroupMembers(unit, key)
-	end
 end
 
 function ns:ResetPriorityGroups()
@@ -131,8 +123,16 @@ function ns:ResetPriorityMembers(unit)
 end
 
 local function PriorityStorageUnit(unit)
-	if ns:IsElementLinked(unit, PRIORITY_SECTION) then
-		return ns.ALL_KEY
+	if ns:ReadUnit(unit, "groups") then
+		return unit
+	end
+
+	return ns.ALL_KEY
+end
+
+local function WritablePriorityUnit(unit)
+	if not ns:ReadUnit(unit, "groups") then
+		ns:StoreUnit(unit, "groups", CopyTable(ns:ReadUnit(ns.ALL_KEY, "groups") or {}))
 	end
 
 	return unit
@@ -181,7 +181,7 @@ function ns:GetPriorityCandidates(unit)
 end
 
 function ns:AddPriorityMember(unit, key, element)
-	local storageUnit = PriorityStorageUnit(unit)
+	local storageUnit = WritablePriorityUnit(unit)
 	local previous = ns:GetPriorityGroupOf(unit, element)
 	local members
 
@@ -207,7 +207,7 @@ function ns:AddPriorityMember(unit, key, element)
 end
 
 function ns:RemovePriorityMember(unit, key, element)
-	local members = ns:ReadNested(PriorityStorageUnit(unit), "groups", key)
+	local members = ns:ReadNested(WritablePriorityUnit(unit), "groups", key)
 	local index = members and FindMemberIndex(members, element)
 
 	if index then
@@ -218,7 +218,7 @@ function ns:RemovePriorityMember(unit, key, element)
 end
 
 function ns:MovePriorityMember(unit, key, element, delta)
-	local members = ns:ReadNested(PriorityStorageUnit(unit), "groups", key)
+	local members = ns:ReadNested(WritablePriorityUnit(unit), "groups", key)
 	local index = members and FindMemberIndex(members, element)
 	local target = index and index + delta
 
