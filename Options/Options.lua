@@ -12,6 +12,8 @@ local PAGE_WIDTH = 640
 
 local ROW_HEIGHT = 38
 local ROW_SPACING = 4
+local SECTION_GAP = 10
+local PAGE_BOTTOM = 6
 local LABEL_INSET = 12
 local CONTROL_COLUMN = 300
 local DROPDOWN_OFFSET = 32
@@ -51,7 +53,7 @@ local UNIT_LABELS = {
 	boss = "Boss",
 }
 
-local UNITS = { { key = ALL_KEY, label = "All units" } }
+local UNITS = { { key = ALL_KEY, label = "Shared" } }
 
 for _, key in ipairs(ns.UNIT_KEYS) do
 	UNITS[#UNITS + 1] = { key = key, label = UNIT_LABELS[key] }
@@ -286,8 +288,12 @@ local function ResyncPages(section)
 end
 
 local function RegisterControl(body, row, control)
-	body.controls[#body.controls + 1] = { row = row, control = control }
-	return row
+	for index = #body.controls, 1, -1 do
+		if body.controls[index].row == row then
+			body.controls[index].control = control
+			return row
+		end
+	end
 end
 
 local function TagRows(body, from, IsEnabled)
@@ -332,6 +338,8 @@ end
 local function CreateRow(body, previous, label, height)
 	local row = PlaceRow(body, CreateFrame("Frame", nil, body), previous, height or ROW_HEIGHT)
 
+	body.controls[#body.controls + 1] = { row = row }
+
 	if label then
 		local text = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 		text:SetPoint("LEFT", row, "LEFT", LABEL_INSET, 0)
@@ -343,6 +351,14 @@ local function CreateRow(body, previous, label, height)
 	end
 
 	return row
+end
+
+local function AddSection(body, title)
+	local card = ns:CreateSectionCard(body, title, function()
+		ReflowBody(body)
+	end)
+
+	body.controls[#body.controls + 1] = { card = card }
 end
 
 local function AddControlRow(body, previous, label, offset, CreateControl, Refresh)
@@ -490,11 +506,13 @@ local function AddFontRows(body, row, storageUnit, key, prefix)
 		ns:SetTextFont(storageUnit, key, name)
 	end)
 
-	row = AddSliderRow(body, row, Label("font size"), minSize, maxSize, function()
-		return ns:GetTextFontSize(storageUnit, key)
-	end, function(value)
-		ns:SetTextFontSize(storageUnit, key, value)
-	end)
+	if storageUnit ~= ALL_KEY then
+		row = AddSliderRow(body, row, Label("font size"), minSize, maxSize, function()
+			return ns:GetTextFontSize(storageUnit, key)
+		end, function(value)
+			ns:SetTextFontSize(storageUnit, key, value)
+		end)
+	end
 
 	row = AddDropdownRow(body, row, Label("outline"), ns:GetFontOutlines(), function()
 		return ns:GetTextOutline(storageUnit, key)
@@ -516,6 +534,8 @@ local function AddFontRows(body, row, storageUnit, key, prefix)
 end
 
 local function BuildGeneralPage(body)
+	AddSection(body, "Bars")
+
 	local row = AddMediaRow(body, nil, "Bar texture", "statusbar", function()
 		return ns.db.texture or ns.Defaults.texture
 	end, function(name)
@@ -523,31 +543,31 @@ local function BuildGeneralPage(body)
 		ns:ApplyMedia()
 	end)
 
-	row = AddSliderRow(body, row, "Icon tag size", ICON_SIZE_MIN, ICON_SIZE_MAX, function()
-		return ns:GetIconTagSize()
-	end, function(value)
-		ns:SetIconTagSize(value)
-	end)
-
 	AddSliderRow(body, row, "Inner shade size", ns.SHADE_SIZE_MIN, ns.SHADE_SIZE_MAX, function()
 		return ns:GetShadeSize()
 	end, function(value)
 		ns:SetShadeSize(value)
 	end)
+
+	AddSection(body, "Tags")
+
+	AddSliderRow(body, nil, "Icon tag size", ICON_SIZE_MIN, ICON_SIZE_MAX, function()
+		return ns:GetIconTagSize()
+	end, function(value)
+		ns:SetIconTagSize(value)
+	end)
+
+	ReflowBody(body)
 end
 
 local function BuildFramePage(body, unit)
+	AddSection(body, "Frame")
+
 	local row = AddToggleRow(body, nil, "Enable this frame", function()
 		return ns:IsUnitEnabled(unit)
 	end, function(value)
 		ns:SetUnitEnabled(unit, value)
 		StaticPopup_Show(RELOAD_POPUP)
-	end)
-
-	row = AddAxisRows(body, row, "Position", POSITION_MIN, POSITION_MAX, function()
-		return ns:GetUnitOffset(unit)
-	end, function(axis, value)
-		ns:SetUnitOffset(unit, axis, value)
 	end)
 
 	for index, size in ipairs(SIZE_ROWS) do
@@ -558,7 +578,39 @@ local function BuildFramePage(body, unit)
 		end)
 	end
 
-	row = AddToggleRow(body, row, "Show the power bar", function()
+	if ns:HasUnitSpacing(unit) then
+		row = AddSliderRow(body, row, "Gap between units", SPACING_MIN, SPACING_MAX, function()
+			return ns:GetUnitSpacing(unit)
+		end, function(value)
+			ns:SetUnitSpacing(unit, value)
+		end)
+	end
+
+	if unit == "party" then
+		row = AddDropdownRow(body, row, "Growth", GROWTH_OPTIONS, function()
+			return ns:GetPartyGrowth()
+		end, function(growth)
+			ns:SetPartyGrowth(growth)
+		end)
+
+		AddToggleRow(body, row, "Show the player", function()
+			return ns:IsPartyPlayerShown()
+		end, function(value)
+			ns:SetPartyPlayerShown(value)
+		end)
+	end
+
+	AddSection(body, "Position")
+
+	AddAxisRows(body, nil, "Position", POSITION_MIN, POSITION_MAX, function()
+		return ns:GetUnitOffset(unit)
+	end, function(axis, value)
+		ns:SetUnitOffset(unit, axis, value)
+	end)
+
+	AddSection(body, "Power bar")
+
+	row = AddToggleRow(body, nil, "Show the power bar", function()
 		return ns:IsUnitPowerShown(unit)
 	end, function(value)
 		ns:SetUnitPowerEnabled(unit, value)
@@ -570,33 +622,13 @@ local function BuildFramePage(body, unit)
 		ns:SetHealerPowerOnly(unit, value)
 	end)
 
-	row = AddToggleRow(body, row, "Hide on friendly NPCs", function()
+	AddToggleRow(body, row, "Hide on friendly NPCs", function()
 		return ns:IsHidingFriendlyNPCPower(unit)
 	end, function(value)
 		ns:SetHideFriendlyNPCPower(unit, value)
 	end)
 
-	if unit == "party" then
-		row = AddDropdownRow(body, row, "Growth", GROWTH_OPTIONS, function()
-			return ns:GetPartyGrowth()
-		end, function(growth)
-			ns:SetPartyGrowth(growth)
-		end)
-
-		row = AddToggleRow(body, row, "Show the player", function()
-			return ns:IsPartyPlayerShown()
-		end, function(value)
-			ns:SetPartyPlayerShown(value)
-		end)
-	end
-
-	if ns:HasUnitSpacing(unit) then
-		AddSliderRow(body, row, "Gap between units", SPACING_MIN, SPACING_MAX, function()
-			return ns:GetUnitSpacing(unit)
-		end, function(value)
-			ns:SetUnitSpacing(unit, value)
-		end)
-	end
+	ReflowBody(body)
 end
 
 local function SetRowEnabled(entry, enabled)
@@ -618,16 +650,6 @@ end
 
 local function ApplyRowState(entry)
 	SetRowEnabled(entry, not entry.locked and (not entry.IsEnabled or entry.IsEnabled()))
-end
-
-local function StorageUnit(unit, element)
-	if unit ~= ALL_KEY then
-		return unit
-	end
-
-	local units = ns:GetElementUnits(element)
-
-	return #units == 1 and units[1] or ALL_KEY
 end
 
 local function AnchorOptions(element)
@@ -696,202 +718,229 @@ local function AddCastbarIconRows(body, row, storageUnit, key, noun, sides)
 end
 
 local DETAIL_ROWS = {
-	portrait = function(body, row, storageUnit, key)
+	portrait = function(body, row, unit, key, shared)
 		local function IsShown()
-			return ns:IsElementShown(storageUnit, key)
+			return ns:IsElementShown(unit, key)
 		end
+
+		AddSection(body, "Portrait")
 
 		local from = #body.controls + 1
 
 		row = AddDropdownRow(body, row, "Style", ns:GetPortraitStyles(), function()
-			return ns:GetPortraitStyle(storageUnit)
+			return ns:GetPortraitStyle(unit)
 		end, function(value)
-			ns:SetPortraitStyle(storageUnit, value)
+			ns:SetPortraitStyle(unit, value)
 			ReflowBody(body)
 		end)
+
+		if shared then
+			return row
+		end
 
 		TagRows(body, from, IsShown)
 
 		from = #body.controls + 1
 
-		row = AddShownRow(body, row, "Mirror portrait", storageUnit, "portraitMirror")
+		row = AddShownRow(body, row, "Mirror portrait", unit, "portraitMirror")
 
 		TagRows(body, from, function()
-			return IsShown() and ns:GetPortraitStyle(storageUnit) == "portrait"
+			return IsShown() and ns:GetPortraitStyle(unit) == "portrait"
 		end)
 
-		return AddSideRows(body, row, storageUnit, key, "Portrait", ICON_SIDES, "Match portrait to frame height", IsShown)
+		return AddSideRows(body, row, unit, key, "Portrait", ICON_SIDES, "Match portrait to frame height", IsShown)
 	end,
-	castbar = function(body, row, storageUnit, key)
+	castbar = function(body, row, unit, key, shared)
 		local function IsBoxed()
-			local placement = ns:GetElementPlacement(storageUnit, key)
+			local placement = ns:GetElementPlacement(unit, key)
 			return placement == ns.PLACEMENT_OUTSIDE or placement == ns.PLACEMENT_FREE
 		end
 
-		row = AddCastbarIconRows(body, row, storageUnit, "castbarIcon", "icon", ICON_SIDES)
-		row = AddCastbarIconRows(body, row, storageUnit, "castbarShield", "shield", SHIELD_SIDES)
-
-		local shieldStyleFrom = #body.controls + 1
-
-		row = AddDropdownRow(body, row, "Shield style", ns:GetShieldStyles(), function()
-			return ns:GetShieldStyle()
-		end, function(value)
-			ns:SetShieldStyle(value)
-		end)
-
-		TagRows(body, shieldStyleFrom, function()
-			return ns:IsElementShown(storageUnit, "castbarShield")
-		end)
-
-		row = AddSizeRow(body, row, "Height", SIZE_MIN, SIZE_MAX, storageUnit, "castbar")
-
-		row = AddToggleRow(body, row, "Show spark", function()
-			return ns:IsSparkShown()
-		end, function(value)
-			ns:SetSparkShown(value)
-			ReflowBody(body)
-		end)
-
-		local sparkFrom = #body.controls + 1
-
-		row = AddDropdownRow(body, row, "Spark style", ns:GetSparkStyles(), function()
-			return ns:GetSparkStyle()
-		end, function(value)
-			ns:SetSparkStyle(value)
-		end)
-
-		TagRows(body, sparkFrom, function()
-			return ns:IsSparkShown()
-		end)
-
-		local widthMatchFrom = #body.controls + 1
-
-		row = AddShownRow(body, row, "Match cast bar to frame width", storageUnit, "castbarWidthMatch", function()
-			ns:DeferMethod(ns, "UpdatePixelGeometry")
-			ReflowBody(body)
-		end)
-
-		local widthFrom = #body.controls + 1
-
-		row = AddSizeRow(body, row, "Width", 20, 400, storageUnit, "castbarWidth")
-
-		TagShownRows(body, widthMatchFrom, IsBoxed)
-
-		TagRows(body, widthFrom, function()
-			return not ns:IsElementShown(storageUnit, "castbarWidthMatch")
-		end)
-
-		if storageUnit == "player" or storageUnit == ALL_KEY then
-			row = AddShownRow(body, row, "Show latency", storageUnit, "castbarLatency")
+		if not shared then
+			AddSection(body, "Icon")
+			row = AddCastbarIconRows(body, row, unit, "castbarIcon", "icon", ICON_SIDES)
 		end
 
-		row = AddFontRows(body, row, storageUnit, "castbarText", "spell name ")
-		row = AddSliderRow(body, row, "Spell name max width (0 = unlimited)", 0, 300, function()
-			return ns:GetElementWidth(storageUnit, "castbarText")
-		end, function(value)
-			ns:SetElementWidth(storageUnit, "castbarText", value)
-		end)
-		return AddFontRows(body, row, storageUnit, "castbarTime", "cast time ")
+		AddSection(body, "Shield")
+
+		if not shared then
+			row = AddCastbarIconRows(body, row, unit, "castbarShield", "shield", SHIELD_SIDES)
+		else
+			row = AddDropdownRow(body, row, "Shield style", ns:GetShieldStyles(), function()
+				return ns:GetShieldStyle()
+			end, function(value)
+				ns:SetShieldStyle(value)
+			end)
+		end
+
+		AddSection(body, "Bar")
+
+		if shared then
+			row = AddToggleRow(body, row, "Show spark", function()
+				return ns:IsSparkShown()
+			end, function(value)
+				ns:SetSparkShown(value)
+				ReflowBody(body)
+			end)
+
+			local sparkFrom = #body.controls + 1
+
+			row = AddDropdownRow(body, row, "Spark style", ns:GetSparkStyles(), function()
+				return ns:GetSparkStyle()
+			end, function(value)
+				ns:SetSparkStyle(value)
+			end)
+
+			TagRows(body, sparkFrom, function()
+				return ns:IsSparkShown()
+			end)
+		else
+			row = AddSizeRow(body, row, "Height", SIZE_MIN, SIZE_MAX, unit, "castbar")
+
+			local widthMatchFrom = #body.controls + 1
+
+			row = AddShownRow(body, row, "Match cast bar to frame width", unit, "castbarWidthMatch", function()
+				ns:DeferMethod(ns, "UpdatePixelGeometry")
+				ReflowBody(body)
+			end)
+
+			local widthFrom = #body.controls + 1
+
+			row = AddSizeRow(body, row, "Width", 20, 400, unit, "castbarWidth")
+
+			TagShownRows(body, widthMatchFrom, IsBoxed)
+
+			TagRows(body, widthFrom, function()
+				return not ns:IsElementShown(unit, "castbarWidthMatch")
+			end)
+
+			if unit == "player" then
+				row = AddShownRow(body, row, "Show latency", unit, "castbarLatency")
+			end
+		end
+
+		AddSection(body, "Spell name")
+		row = AddFontRows(body, row, unit, "castbarText", "")
+
+		if not shared then
+			row = AddSliderRow(body, row, "Max width (0 = unlimited)", 0, 300, function()
+				return ns:GetElementWidth(unit, "castbarText")
+			end, function(value)
+				ns:SetElementWidth(unit, "castbarText", value)
+			end)
+		end
+
+		AddSection(body, "Cast time")
+		return AddFontRows(body, row, unit, "castbarTime", "")
 	end,
-	swingtimer = function(body, row, storageUnit)
-		row = AddShownRow(body, row, "Only show in combat", storageUnit, "swingtimerCombat")
-		row = AddShownRow(body, row, "Show timer", storageUnit, "swingtimerTime")
+	swingtimer = function(body, row, unit, _, shared)
+		if not shared then
+			AddSection(body, "Swing timer")
+			row = AddShownRow(body, row, "Only show in combat", unit, "swingtimerCombat")
+			row = AddShownRow(body, row, "Show timer", unit, "swingtimerTime")
 
-		row = AddFontRows(body, row, storageUnit, "swingtimerTime", "timer ")
+			row = AddShownRow(body, row, "Separate bars", unit, "swingtimerSeparate", function()
+				ReflowBody(body)
+			end)
 
-		row = AddShownRow(body, row, "Separate bars", storageUnit, "swingtimerSeparate", function()
-			ReflowBody(body)
-		end)
+			local gapFrom = #body.controls + 1
 
-		local gapFrom = #body.controls + 1
+			row = AddSizeRow(body, row, "Gap between bars", SPACING_MIN, SPACING_MAX, unit, "swingtimerGap")
 
-		row = AddSizeRow(body, row, "Gap between bars", SPACING_MIN, SPACING_MAX, storageUnit, "swingtimerGap")
+			TagRows(body, gapFrom, function()
+				return ns:IsElementShown(unit, "swingtimerSeparate")
+			end)
+		end
 
-		TagRows(body, gapFrom, function()
-			return ns:IsElementShown(storageUnit, "swingtimerSeparate")
-		end)
+		AddSection(body, "Timer text")
+		row = AddFontRows(body, row, unit, "swingtimerTime", "")
+
+		AddSection(body, "Bar colors")
 
 		for _, entry in ipairs(SWING_BAR_COLORS) do
-			row = AddElementColorRow(body, row, entry.label, storageUnit, entry.key)
+			row = AddElementColorRow(body, row, entry.label, unit, entry.key)
 		end
 
 		return row
 	end,
-	threat = function(body, row, storageUnit, key)
+	threat = function(body, row, unit, key, shared)
+		AddSection(body, "Color")
+
 		row = AddDropdownRow(body, row, "Color", ns:GetThreatColorModes(), function()
-			return ns:GetThreatColorMode(storageUnit)
+			return ns:GetThreatColorMode(unit)
 		end, function(value)
-			ns:SetElementColorMode(storageUnit, key, value)
+			ns:SetElementColorMode(unit, key, value)
 		end)
 
-		row = AddElementColorRow(body, row, "Custom color", storageUnit, key)
-		row = AddElementOpacityRow(body, row, "Opacity", storageUnit, key)
+		row = AddElementColorRow(body, row, "Custom color", unit, key)
+		row = AddElementOpacityRow(body, row, "Opacity", unit, key)
 
-		return AddShownRow(body, row, "Color border", storageUnit, "threatBorder")
+		if shared then
+			return row
+		end
+
+		return AddShownRow(body, row, "Color border", unit, "threatBorder")
 	end,
-	quest = function(body, row)
-		return AddDropdownRow(body, row, "Icon style", ns:GetQuestIconStyles(), function()
-			return ns:GetQuestIconStyle()
-		end, function(value)
-			ns:SetQuestIconStyle(value)
-		end)
-	end,
-	grouprole = function(body, row)
-		return AddDropdownRow(body, row, "Icon style", ns:GetRoleIconStyles(), function()
-			return ns:GetRoleIconStyle()
-		end, function(value)
-			ns:SetRoleIconStyle(value)
-		end)
-	end,
-	[ns.DISPEL_SECTION] = function(body, row, storageUnit)
+	[ns.DISPEL_SECTION] = function(body, row, unit, _, shared)
+		if shared then
+			return row
+		end
+
+		AddSection(body, "Highlights")
+
 		for _, entry in ipairs(DISPEL_ROWS) do
-			row = AddShownRow(body, row, entry.label, storageUnit, entry.key)
+			row = AddShownRow(body, row, entry.label, unit, entry.key)
 		end
 
 		return row
 	end,
 }
 
-local LAYOUT_ROWS = {
-	pvp = function(body, row)
-		return AddDropdownRow(body, row, "Icon style", ns:GetPvPIconStyles(), function()
-			return ns:GetPvPIconStyle()
-		end, function(value)
-			ns:SetPvPIconStyle(value)
-		end)
-	end,
+local ICON_STYLE_ROWS = {
+	quest = { ns.GetQuestIconStyles, ns.GetQuestIconStyle, ns.SetQuestIconStyle },
+	grouprole = { ns.GetRoleIconStyles, ns.GetRoleIconStyle, ns.SetRoleIconStyle },
+	pvp = { ns.GetPvPIconStyles, ns.GetPvPIconStyle, ns.SetPvPIconStyle },
 }
 
 local COLOR_ROWS = {
-	healthbar = function(body, row, storageUnit)
-		return AddShownRow(body, row, "Color by dispellable debuff", storageUnit, "healthbarDispel")
-	end,
-	powerbar = function(body, row, storageUnit)
-		row = AddShownRow(body, row, "Show cost prediction", storageUnit, "powerbarCost")
-		row = AddElementColorRow(body, row, "Cost prediction color", storageUnit, "powerbarCost")
+	healthbar = function(body, row, unit, _, shared)
+		if shared then
+			return row
+		end
 
-		return AddElementOpacityRow(body, row, "Cost prediction opacity", storageUnit, "powerbarCost")
+		return AddShownRow(body, row, "Color by dispellable debuff", unit, "healthbarDispel")
 	end,
-	castbar = function(body, row, storageUnit)
-		return AddElementColorRow(body, row, "Not interruptible color", storageUnit, "castbarUninterruptible")
+	powerbar = function(body, row, unit, _, shared)
+		if not shared then
+			row = AddShownRow(body, row, "Show cost prediction", unit, "powerbarCost")
+		end
+
+		row = AddElementColorRow(body, row, "Cost prediction color", unit, "powerbarCost")
+
+		return AddElementOpacityRow(body, row, "Cost prediction opacity", unit, "powerbarCost")
+	end,
+	castbar = function(body, row, unit)
+		return AddElementColorRow(body, row, "Not interruptible color", unit, "castbarUninterruptible")
 	end,
 }
 
-local function AddExtraRows(builders, body, row, storageUnit, key)
+local function AddExtraRows(builders, body, row, unit, key, shared)
 	local AddRows = builders[key]
-	return AddRows and AddRows(body, row, storageUnit, key) or row
+	return AddRows and AddRows(body, row, unit, key, shared) or row
 end
 
 local function BuildElementPage(body, unit, info)
-	local storageUnit = StorageUnit(unit, info.key)
+	local shared = unit == ALL_KEY
+	local key = info.key
+	local iconStyle = ICON_STYLE_ROWS[key]
 	local row
 
 	local function IsDetached()
-		return ns:GetElementPlacement(storageUnit, info.key) == ns.PLACEMENT_FREE
+		return ns:GetElementPlacement(unit, key) == ns.PLACEMENT_FREE
 	end
 
 	local function IsAttached()
-		local placement = ns:GetElementPlacement(storageUnit, info.key)
+		local placement = ns:GetElementPlacement(unit, key)
 		return placement == ns.PLACEMENT_OUTSIDE or placement == ns.PLACEMENT_ABOVE
 	end
 
@@ -899,157 +948,176 @@ local function BuildElementPage(body, unit, info)
 		return not IsDetached()
 	end
 
-	if not info.noShow then
-		row = AddShownRow(body, nil, "Show", storageUnit, info.key, function()
-			ReflowBody(body)
-		end)
-	end
+	if not shared then
+		AddSection(body, "General")
 
-	if info.tag then
-		row = AddTagEditRow(body, row, "Tag", info.label, function()
-			return ns:GetElementTag(storageUnit, info.key)
-		end, function(text)
-			ns:SetElementTag(storageUnit, info.key, text)
-		end)
-	end
-
-	if ns:HasElementAnchor(info.key) and not info.noAnchor then
-		row = AddDropdownRow(body, row, info.tag and "Alignment" or "Anchor point", AnchorOptions(info.key), function()
-			return ns:GetElementAnchor(storageUnit, info.key)
-		end, function(point)
-			ns:SetElementAnchor(storageUnit, info.key, point)
-		end)
-	end
-
-	if ns:HasElementAttach(info.key) then
-		row = AddDropdownRow(body, row, "Attach to", ns:GetElementAttachments(), function()
-			return ns:GetElementAttach(storageUnit, info.key)
-		end, function(value)
-			ns:SetElementAttach(storageUnit, info.key, value)
-		end)
-	end
-
-	if ns:HasElementPlacement(info.key) then
-		row = AddDropdownRow(body, row, "Placement", ns:GetPlacements(info.key), function()
-			return ns:GetElementPlacement(storageUnit, info.key)
-		end, function(placement)
-			ns:SetElementPlacement(storageUnit, info.key, placement)
-			ReflowBody(body)
-		end)
-	end
-
-	if ns:HasFreePlacement(info.key) then
-		local from = #body.controls + 1
-
-		if not info.noWidth then
-			row = AddSizeRow(body, row, "Width", 40, 400, storageUnit, info.key .. "Width")
+		if not info.noShow then
+			row = AddShownRow(body, nil, "Show", unit, key, function()
+				ReflowBody(body)
+			end)
 		end
 
-		row = AddAxisRows(body, row, "Position", POSITION_MIN, POSITION_MAX, function()
-			return ns:GetElementPosition(storageUnit, info.key)
-		end, function(axis, value)
-			ns:SetElementPosition(storageUnit, info.key, axis, value)
-		end)
+		if info.tag then
+			row = AddTagEditRow(body, row, "Tag", info.label, function()
+				return ns:GetElementTag(unit, key)
+			end, function(text)
+				ns:SetElementTag(unit, key, text)
+			end)
+		end
 
-		TagShownRows(body, from, IsDetached)
-	end
+		if ns:HasElementAttach(key) then
+			row = AddDropdownRow(body, row, "Attach to", ns:GetElementAttachments(), function()
+				return ns:GetElementAttach(unit, key)
+			end, function(value)
+				ns:SetElementAttach(unit, key, value)
+			end)
+		end
 
-	if ns:HasElementPixelSnap(info.key) then
-		local from = #body.controls + 1
+		if not info.noSize and ns:HasElementSize(key) then
+			local label = info.sizeLabel or (info.bar and "Height" or "Size")
 
-		row = AddToggleRow(body, row, "Snap frame width to fit the bars", function()
-			return ns:IsElementPixelSnapped(storageUnit, info.key)
-		end, function(value)
-			ns:SetElementPixelSnapped(storageUnit, info.key, value)
-		end)
+			row = AddSizeRow(body, row, label, ns.Defaults.elements[key].size.min or SIZE_MIN, SIZE_MAX, unit, key)
+		end
 
-		TagShownRows(body, from, IsStacked)
-	end
+		if ns:HasElementWidth(key) then
+			row = AddSliderRow(body, row, "Max width (0 = unlimited)", 0, 300, function()
+				return ns:GetElementWidth(unit, key)
+			end, function(value)
+				ns:SetElementWidth(unit, key, value)
+			end)
+		end
 
-	if ns:HasElementLevel(info.key) then
-		local minLevel, maxLevel = ns:GetElementLevelRange()
+		if ns:HasElementLevel(key) then
+			local minLevel, maxLevel = ns:GetElementLevelRange()
 
-		row = AddSliderRow(body, row, "Frame level", minLevel, maxLevel, function()
-			return ns:GetElementLevel(storageUnit, info.key)
-		end, function(value)
-			ns:SetElementLevel(storageUnit, info.key, value)
-		end)
-	end
+			row = AddSliderRow(body, row, "Frame level", minLevel, maxLevel, function()
+				return ns:GetElementLevel(unit, key)
+			end, function(value)
+				ns:SetElementLevel(unit, key, value)
+			end)
+		end
 
-	if not info.noOffset then
-		local offsetFrom = #body.controls + 1
+		AddSection(body, "Position")
 
-		row = AddAxisRows(body, row, "Offset", OFFSET_MIN, OFFSET_MAX, function()
-			return ns:GetElementOffset(storageUnit, info.key)
-		end, function(axis, value)
-			ns:SetElementOffset(storageUnit, info.key, axis, value)
-		end)
+		if ns:HasElementAnchor(key) and not info.noAnchor then
+			row = AddDropdownRow(body, row, info.tag and "Alignment" or "Anchor", AnchorOptions(key), function()
+				return ns:GetElementAnchor(unit, key)
+			end, function(point)
+				ns:SetElementAnchor(unit, key, point)
+			end)
+		end
 
-		if ns:HasElementPlacement(info.key) then
-			TagShownRows(body, offsetFrom, IsAttached)
+		if ns:HasElementPlacement(key) then
+			row = AddDropdownRow(body, row, "Placement", ns:GetPlacements(key), function()
+				return ns:GetElementPlacement(unit, key)
+			end, function(placement)
+				ns:SetElementPlacement(unit, key, placement)
+				ReflowBody(body)
+			end)
+		end
+
+		if ns:HasFreePlacement(key) then
+			local from = #body.controls + 1
+
+			if not info.noWidth then
+				row = AddSizeRow(body, row, "Width", 40, 400, unit, key .. "Width")
+			end
+
+			row = AddAxisRows(body, row, "Position", POSITION_MIN, POSITION_MAX, function()
+				return ns:GetElementPosition(unit, key)
+			end, function(axis, value)
+				ns:SetElementPosition(unit, key, axis, value)
+			end)
+
+			TagShownRows(body, from, IsDetached)
+		end
+
+		if not info.noOffset then
+			local offsetFrom = #body.controls + 1
+
+			row = AddAxisRows(body, row, "Offset", OFFSET_MIN, OFFSET_MAX, function()
+				return ns:GetElementOffset(unit, key)
+			end, function(axis, value)
+				ns:SetElementOffset(unit, key, axis, value)
+			end)
+
+			if ns:HasElementPlacement(key) then
+				TagShownRows(body, offsetFrom, IsAttached)
+			end
+		end
+
+		if ns:HasElementPixelSnap(key) then
+			local from = #body.controls + 1
+
+			row = AddToggleRow(body, row, "Snap frame width to fit the bars", function()
+				return ns:IsElementPixelSnapped(unit, key)
+			end, function(value)
+				ns:SetElementPixelSnapped(unit, key, value)
+			end)
+
+			TagShownRows(body, from, IsStacked)
 		end
 	end
 
-	row = AddExtraRows(DETAIL_ROWS, body, row, storageUnit, info.key)
+	row = AddExtraRows(DETAIL_ROWS, body, row, unit, key, shared)
 
-	if ns:HasElementLayout(info.key) then
+	AddSection(body, "Style")
+
+	if ns:HasElementLayout(key) then
 		row = AddDropdownRow(body, row, "Style", ns:GetElementLayouts(), function()
-			return ns:GetElementLayout(storageUnit, info.key)
+			return ns:GetElementLayout(unit, key)
 		end, function(value)
-			ns:SetElementLayout(storageUnit, info.key, value)
+			ns:SetElementLayout(unit, key, value)
 		end)
 	end
 
-	row = AddExtraRows(LAYOUT_ROWS, body, row, storageUnit, info.key)
-
-	if not info.noSize and ns:HasElementSize(info.key) then
-		local label = info.sizeLabel or (info.bar and "Height" or "Size")
-
-		row = AddSizeRow(body, row, label, ns.Defaults.elements[info.key].size.min or SIZE_MIN, SIZE_MAX, storageUnit, info.key)
+	if iconStyle and shared then
+		row = AddDropdownRow(body, row, "Icon style", iconStyle[1](ns), function()
+			return iconStyle[2](ns)
+		end, function(value)
+			iconStyle[3](ns, value)
+		end)
 	end
 
-	if ns:HasElementColorMode(info.key) then
+	if ns:HasElementColorMode(key) then
+		AddSection(body, "Color")
+
 		row = AddDropdownRow(body, row, "Color", ns:GetBarColorModes(), function()
-			return ns:GetElementColorMode(storageUnit, info.key)
+			return ns:GetElementColorMode(unit, key)
 		end, function(value)
-			ns:SetElementColorMode(storageUnit, info.key, value)
+			ns:SetElementColorMode(unit, key, value)
 		end)
 
-		row = AddElementColorRow(body, row, "Custom color", storageUnit, info.key)
+		row = AddElementColorRow(body, row, "Custom color", unit, key)
 
-		row = AddExtraRows(COLOR_ROWS, body, row, storageUnit, info.key)
+		row = AddExtraRows(COLOR_ROWS, body, row, unit, key, shared)
 	end
 
-	if ns:HasElementBackground(info.key) then
+	if ns:HasElementBackground(key) then
+		AddSection(body, "Background")
+
 		row = AddDropdownRow(body, row, "Background", ns:GetBackgroundModes(), function()
-			return ns:GetElementBackgroundMode(storageUnit, info.key)
+			return ns:GetElementBackgroundMode(unit, key)
 		end, function(value)
-			ns:SetElementBackgroundMode(storageUnit, info.key, value)
+			ns:SetElementBackgroundMode(unit, key, value)
 		end)
 
 		row = AddColorRow(body, row, "Background color", function()
-			return ns:GetElementBackgroundColor(storageUnit, info.key)
+			return ns:GetElementBackgroundColor(unit, key)
 		end, function(r, g, b)
-			ns:SetElementBackgroundColor(storageUnit, info.key, r, g, b)
+			ns:SetElementBackgroundColor(unit, key, r, g, b)
 		end)
 
 		row = AddOpacityRow(body, row, "Background opacity", function()
-			return ns:GetElementBackgroundAlpha(storageUnit, info.key)
+			return ns:GetElementBackgroundAlpha(unit, key)
 		end, function(value)
-			ns:SetElementBackgroundAlpha(storageUnit, info.key, value)
-		end)
-	end
-
-	if ns:HasElementWidth(info.key) then
-		row = AddSliderRow(body, row, "Max width (0 = unlimited)", 0, 300, function()
-			return ns:GetElementWidth(storageUnit, info.key)
-		end, function(value)
-			ns:SetElementWidth(storageUnit, info.key, value)
+			ns:SetElementBackgroundAlpha(unit, key, value)
 		end)
 	end
 
 	if info.tag then
-		AddFontRows(body, row, storageUnit, info.key, "")
+		AddSection(body, "Font")
+		AddFontRows(body, row, unit, key, "")
 	end
 
 	ReflowBody(body)
@@ -1088,22 +1156,21 @@ local function AddHeaderRow(body, previous, label)
 	return row
 end
 
-local function AddPredictionRows(body, previous, unit, element)
-	local row = AddHeaderRow(body, previous, PREDICTION_LABELS[element])
-
-	row = AddShownRow(body, row, "Show", unit, element)
-	row = AddElementColorRow(body, row, "Color", unit, element)
-
-	return AddElementOpacityRow(body, row, "Opacity", unit, element)
-end
-
 local function BuildPredictionPage(body, unit)
-	local storageUnit = StorageUnit(unit, PREDICTION_SECTION)
 	local row = AddDescriptionRow(body, nil, PREDICTION_DESCRIPTION)
 
 	for _, element in ipairs(ns.PREDICTION_ELEMENTS) do
-		row = AddPredictionRows(body, row, storageUnit, element)
+		AddSection(body, PREDICTION_LABELS[element])
+
+		if unit ~= ALL_KEY then
+			row = AddShownRow(body, row, "Show", unit, element)
+		end
+
+		row = AddElementColorRow(body, row, "Color", unit, element)
+		row = AddElementOpacityRow(body, row, "Opacity", unit, element)
 	end
+
+	ReflowBody(body)
 end
 
 local function CustomTextEntries()
@@ -1145,28 +1212,71 @@ local function FitBody(body)
 	end
 end
 
-function ReflowBody(body)
-	local previous
-	local shown
+local function CloseSection(card, top, height)
+	card:SetShown(height > 0)
 
-	body.contentHeight = 0
+	if height == 0 then
+		return top - SECTION_GAP
+	end
+
+	card:SetBodyHeight(height)
+
+	return top + card:GetHeight()
+end
+
+function ReflowBody(body)
+	local y, card, top, height = 0, nil, 0, 0
+	local shown, anchor, offset
 
 	for _, entry in ipairs(body.controls) do
-		shown = not entry.IsShown or entry.IsShown()
+		if entry.card then
+			if card then
+				y = CloseSection(card, top, height)
+			end
 
-		entry.row:SetShown(shown)
+			card, height = entry.card, 0
+			top = y > 0 and y + SECTION_GAP or 0
+			card:ClearAllPoints()
+			ns:SetPoint(card, "TOPLEFT", body, "TOPLEFT", 0, -top)
+			ns:SetPoint(card, "TOPRIGHT", body, "TOPRIGHT", 0, -top)
+		else
+			shown = not entry.IsShown or entry.IsShown()
 
-		if shown then
-			entry.row:ClearAllPoints()
-			PlaceRow(body, entry.row, previous)
-			previous = entry.row
-		end
+			if card then
+				anchor, offset = card.Body, height
+				height = shown and math.max(height, 1) or height
+				shown = shown and not card:IsCollapsed()
+			else
+				anchor, offset = body, y
+			end
 
-		if entry.IsEnabled then
-			ApplyRowState(entry)
+			entry.row:SetShown(shown)
+
+			if shown then
+				offset = offset > 1 and offset + ROW_SPACING or 0
+				entry.row:ClearAllPoints()
+				ns:SetPoint(entry.row, "TOPLEFT", anchor, "TOPLEFT", 0, -offset)
+				ns:SetPoint(entry.row, "TOPRIGHT", anchor, "TOPRIGHT", 0, -offset)
+				offset = offset + entry.row:GetHeight()
+
+				if card then
+					height = offset
+				else
+					y = offset
+				end
+			end
+
+			if entry.IsEnabled and entry.control then
+				ApplyRowState(entry)
+			end
 		end
 	end
 
+	if card then
+		y = CloseSection(card, top, height)
+	end
+
+	body.contentHeight = y > 0 and y + PAGE_BOTTOM or 0
 	FitBody(body)
 end
 
@@ -1748,7 +1858,7 @@ local function BuildAuraFields(fields, unit, key, Reflow, Rebuild)
 end
 
 local function BuildAurasPage(body, unit)
-	local storageUnit = StorageUnit(unit, AURA_SECTION)
+	local storageUnit = unit
 	local Layout, ShowFields
 
 	body.fieldsByKey = {}
@@ -2033,6 +2143,18 @@ function RefreshListLabels()
 	end
 end
 
+local SHARED_PAGES = {
+	[CUSTOM_TEXT_SECTION] = true,
+	[PREDICTION_SECTION] = true,
+	[PRIORITY_SECTION] = true,
+	portrait = true,
+	threat = true,
+}
+
+local function HasSharedPage(key)
+	return SHARED_PAGES[key] or ns:HasElementColorMode(key) or ns:HasElementBackground(key) or ns:HasElementLayout(key)
+end
+
 local function BuildList()
 	local unit = UNITS[unitIndex]
 	local entries = {}
@@ -2041,7 +2163,9 @@ local function BuildList()
 		entries[1] = { label = "General" }
 
 		for _, info in ipairs(ELEMENTS) do
-			entries[#entries + 1] = { label = info.label, element = info }
+			if HasSharedPage(info.key) then
+				entries[#entries + 1] = { label = info.label, element = info }
+			end
 		end
 	else
 		entries[1] = { label = "Frame" }
@@ -2179,10 +2303,6 @@ local function ResetPage()
 
 	if selectedElement and elementKey == CUSTOM_TEXT_SECTION then
 		elementKey = SelectedTextKey(unit) or elementKey
-	end
-
-	if selectedElement then
-		storageUnit = StorageUnit(unit.key, elementKey)
 	end
 
 	local stored = db.units[storageUnit]
