@@ -379,10 +379,8 @@ function ns.PlaceResourceSlot(frame, key, placement, stackY)
 	slot.holder:Show()
 
 	if placement == ns.PLACEMENT_FREE then
-		local x, y = ns:GetElementPosition(unit, key)
-
 		slot.box:ClearAllPoints()
-		ns:SetPoint(slot.box, "BOTTOM", UIParent, "BOTTOM", x, y)
+		ns:PlaceDetached(slot.box, frame, key)
 		ns:SetSize(slot.box, slot.outerWidth, height + 2 * ns.BAR_INSET)
 		ns:SnapToPixelGrid(slot.box)
 		slot.box:Show()

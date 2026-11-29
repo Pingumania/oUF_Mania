@@ -8,7 +8,7 @@ ns.ALL_KEY = "all"
 ns.ELEMENT_GROUPS = {
 	"elements", "offsets", "anchors", "widths", "sizes", "tags", "levels", "colors",
 	"alphas", "placements", "modes", "pixels", "positions", "fonts", "fontSizes", "outlines",
-	"shadows", "smoothTexts", "bgModes", "bgColors", "bgAlphas", "layouts", "attachments",
+	"shadows", "smoothTexts", "bgModes", "bgColors", "bgAlphas", "layouts", "attachments", "anchorFrames",
 }
 
 ns.PREDICTION_SECTION = "prediction"
@@ -455,6 +455,45 @@ end
 
 function ns:SetElementPosition(unit, element, axis, value)
 	StoreAxis(unit, "positions", element, axis, value)
+end
+
+local DETACHED_POINT = "BOTTOM"
+
+ns.ANCHOR_FRAME_SCREEN = "screen"
+ns.ANCHOR_FRAME_UNIT = "unit"
+
+local ANCHOR_FRAMES = {
+	{ value = ns.ANCHOR_FRAME_SCREEN, label = "Screen" },
+	{ value = ns.ANCHOR_FRAME_UNIT, label = "Unit frame" },
+}
+
+function ns:GetAnchorFrames()
+	return ANCHOR_FRAMES
+end
+
+function ns:GetElementAnchorFrame(unit, element)
+	return ns:ReadElement(unit, "anchorFrames", element) or ns.ANCHOR_FRAME_SCREEN
+end
+
+function ns:SetElementAnchorFrame(unit, element, value)
+	ns:StoreGeometry(unit, "anchorFrames", element, value)
+end
+
+function ns:GetElementPositionPoint(unit, element)
+	return (ns:ReadElement(unit, "positions", element) or EMPTY).point or DETACHED_POINT
+end
+
+function ns:SetElementPositionPoint(unit, element, point)
+	StoreAxis(unit, "positions", element, "point", point)
+end
+
+function ns:PlaceDetached(region, frame, element)
+	local unit = frame.unitKey
+	local x, y = ns:GetElementPosition(unit, element)
+	local point = ns:GetElementPositionPoint(unit, element)
+	local relative = ns:GetElementAnchorFrame(unit, element) == ns.ANCHOR_FRAME_UNIT and frame or UIParent
+
+	ns:SetPoint(region, point, relative, point, x, y)
 end
 
 function ns:GetAnchorPoints(element)

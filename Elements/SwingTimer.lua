@@ -198,8 +198,7 @@ function ns.PlaceSwingTimer(frame, _, placement, stackY)
 	swingTimer:ClearAllPoints()
 
 	if placement == ns.PLACEMENT_FREE then
-		x, y = ns:GetElementPosition(unit, SWING_TIMER_KEY)
-		ns:SetPoint(swingTimer, "BOTTOM", UIParent, "BOTTOM", x, y)
+		ns:PlaceDetached(swingTimer, frame, SWING_TIMER_KEY)
 		ns:SetWidth(swingTimer, ns:GetElementSize(unit, SWING_TIMER_KEY .. "Width"))
 	elseif placement == ns.PLACEMENT_ABOVE then
 		x, y = ns:GetElementOffset(unit, SWING_TIMER_KEY)

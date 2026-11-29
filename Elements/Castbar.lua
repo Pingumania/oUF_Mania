@@ -186,9 +186,7 @@ function ns.PlaceCastbar(frame, _, placement, stackY)
 		border:ClearAllPoints()
 
 		if detached then
-			local x, y = ns:GetElementPosition(unit, "castbar")
-
-			ns:SetPoint(border, "BOTTOM", UIParent, "BOTTOM", x, y)
+			ns:PlaceDetached(border, frame, "castbar")
 			ns:SetWidth(border, matchWidth and ns:GetUnitSizes(unit) or width)
 		else
 			local x, y = ns:GetElementOffset(unit, "castbar")
