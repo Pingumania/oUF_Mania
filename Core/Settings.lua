@@ -182,8 +182,10 @@ end
 
 function ns:ClearOverrides(unit, fields)
 	for _, field in ipairs(fields) do
-		ns:StoreNested(unit, field[1], field[2], nil)
-		ns:StoreNested(unit, USE_DEFAULT, UseDefaultKey(field[1], field[2]), nil)
+		if SHARED_GROUPS[field[1]] then
+			ns:StoreNested(unit, field[1], field[2], nil)
+			ns:StoreNested(unit, USE_DEFAULT, UseDefaultKey(field[1], field[2]), nil)
+		end
 	end
 
 	RefreshFields(unit)

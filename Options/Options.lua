@@ -14,8 +14,16 @@ local ROW_HEIGHT = 38
 local ROW_SPACING = 4
 local SECTION_GAP = 10
 local PAGE_BOTTOM = 6
+local BANNER_HEIGHT = 44
+local BANNER_TEXT_X = 26
+local MARK_GAP = 4
+local ROW_BUTTON_INSET = 14
+
+local SHARED_COLOR = { 0.4, 0.6, 1 }
+local OWN_COLOR = { 1, 0.82, 0 }
 local LABEL_INSET = 12
-local CONTROL_COLUMN = 300
+local ROW_LABEL_INSET = 22
+local CONTROL_COLUMN = 250
 local DROPDOWN_OFFSET = 32
 
 local BUTTON_HEIGHT = 22
@@ -53,7 +61,7 @@ local UNIT_LABELS = {
 	boss = "Boss",
 }
 
-local UNITS = { { key = ALL_KEY, label = "Shared" } }
+local UNITS = { { key = ALL_KEY, label = "|cff99ccffShared|r" } }
 
 for _, key in ipairs(ns.UNIT_KEYS) do
 	UNITS[#UNITS + 1] = { key = key, label = UNIT_LABELS[key] }
@@ -146,6 +154,7 @@ local SIZE_ROWS = {
 }
 
 local window
+local unitTabs
 local content
 local list
 local listScroll
@@ -153,11 +162,14 @@ local listScrollBar
 local header
 local previewButton
 local selectedElement
+local currentPage
+local marksPending
 local pages = {}
 local buttons = {}
 local unitIndex = 1
 local refreshing
 local RefreshListLabels
+local OpenShared
 local ReflowBody
 local UpdateScrollBar
 
@@ -263,6 +275,10 @@ local function CreateBody(parent)
 	body.refreshers = {}
 	body.controls = {}
 	body.contentHeight = 0
+	body.root = parent.marks and (parent.root or parent) or nil
+	body.marks = {}
+	body.fields = {}
+	body.cards = {}
 
 	return body
 end
@@ -342,7 +358,7 @@ local function CreateRow(body, previous, label, height)
 
 	if label then
 		local text = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-		text:SetPoint("LEFT", row, "LEFT", LABEL_INSET, 0)
+		text:SetPoint("LEFT", row, "LEFT", ROW_LABEL_INSET, 0)
 		text:SetPoint("RIGHT", row, "LEFT", CONTROL_COLUMN - 8, 0)
 		text:SetJustifyH("LEFT")
 		text:SetWordWrap(false)
@@ -353,12 +369,151 @@ local function CreateRow(body, previous, label, height)
 	return row
 end
 
+local function ShowMarks()
+	marksPending = false
+
+	local page = currentPage
+
+	if not page then
+		return
+	end
+
+	local root = page.content
+	local differs
+
+	for _, card in ipairs(root.cards) do
+		card.canReset, card.canShare = false, false
+	end
+
+	for _, Mark in ipairs(root.marks) do
+		Mark()
+	end
+
+	for _, card in ipairs(root.cards) do
+		card.ResetButton:SetShown(card.canReset)
+		card.ShareButton:SetShown(card.canShare)
+		card:SetButtons(card.buttons)
+		differs = differs or card.canShare
+	end
+
+	if page.banner then
+		page.banner.Dot:SetShown(differs)
+		page.banner.Chip:SetShown(differs)
+		page.banner.ShareButton:SetShown(differs)
+		page.banner.Text:SetText(differs and "Some settings differ from" or "Uses Shared settings.")
+		page.banner.Text:SetPoint("LEFT", page.banner, "LEFT", differs and BANNER_TEXT_X or BANNER_TEXT_X - 14, 0)
+	end
+
+	RefreshListLabels()
+end
+
+local function QueueMarks()
+	if not marksPending then
+		marksPending = true
+		C_Timer.After(0, ShowMarks)
+	end
+end
+
+hooksecurefunc(ns, "StoreNested", QueueMarks)
+
+local function AfterReset()
+	ns:RefreshOptionsWindow()
+	QueueMarks()
+end
+
+local function ResetFields(unit, fields)
+	ns:ResetToDefaults(unit, fields)
+	AfterReset()
+end
+
+local function ShareFields(unit, fields)
+	ns:ClearOverrides(unit, fields)
+	AfterReset()
+end
+
+local function CreateUndoButton(parent, color, tooltip, onClick)
+	return ns:CreateIconButton(parent, ns.ICON_UNDO, onClick, tooltip, unpack(color))
+end
+
 local function AddSection(body, title)
+	local root = body.root or body
 	local card = ns:CreateSectionCard(body, title, function()
 		ReflowBody(body)
 	end)
 
+	card.fields = {}
+	card.ResetButton = CreateUndoButton(card.Header, OWN_COLOR, "Reset this section to defaults", function()
+		ResetFields(root.unit, card.fields)
+	end)
+	card.ShareButton = CreateUndoButton(card.Header, SHARED_COLOR, "Use Shared settings for this section", function()
+		ShareFields(root.unit, card.fields)
+	end)
+	card.buttons = { card.ResetButton, card.ShareButton }
+
+	body.card = card
+	root.cards[#root.cards + 1] = card
 	body.controls[#body.controls + 1] = { card = card }
+end
+
+local function FieldState(unit, field)
+	local group, element = field[1], field[2]
+	local own = ns:ReadNested(unit, group, element) ~= nil
+
+	if unit == ALL_KEY then
+		return own and OWN_COLOR or nil, own, false
+	end
+
+	local overridden = ns:IsOverridden(unit, group, element)
+
+	if own or overridden then
+		return OWN_COLOR, own, overridden
+	elseif ns:IsChanged(unit, group, element) then
+		return SHARED_COLOR, false, false
+	end
+
+	return nil, false, false
+end
+
+local function Track(body, row, unit, group, element)
+	local root = body.root or body
+	local card = body.card
+	local fields = { { group, element } }
+	local dot = ns:CreateDot(row, unpack(OWN_COLOR))
+	local reset = CreateUndoButton(row, OWN_COLOR, "Reset to default", function()
+		ResetFields(unit, fields)
+	end)
+	local share = CreateUndoButton(row, SHARED_COLOR, "Use the Shared setting", function()
+		ShareFields(unit, fields)
+	end)
+	local buttons = { reset, share }
+
+	dot:SetPoint("RIGHT", row.Label, "LEFT", -MARK_GAP, 0)
+	root.fields[#root.fields + 1] = fields[1]
+
+	if card then
+		card.fields[#card.fields + 1] = fields[1]
+	end
+
+	root.marks[#root.marks + 1] = function()
+		local color, canReset, canShare = FieldState(unit, fields[1])
+
+		dot:SetShown(color ~= nil)
+
+		if color then
+			dot:SetColorTexture(unpack(color))
+		end
+
+		reset:SetShown(canReset)
+		share:SetShown(canShare)
+		ns:AlignButtons(buttons, "RIGHT", -ROW_BUTTON_INSET, 0)
+
+		if card then
+			card.canReset = card.canReset or canReset
+			card.canShare = card.canShare or canShare
+		end
+	end
+
+	return row
 end
 
 local function AddControlRow(body, previous, label, offset, CreateControl, Refresh)
@@ -411,7 +566,7 @@ local function AddColorRow(body, previous, label, GetValue, SetValue, commitOnOk
 end
 
 local function AddShownRow(body, previous, label, storageUnit, key, OnChanged)
-	return AddToggleRow(body, previous, label, function()
+	return Track(body, AddToggleRow(body, previous, label, function()
 		return ns:IsElementShown(storageUnit, key)
 	end, function(value)
 		ns:SetElementShown(storageUnit, key, value)
@@ -419,23 +574,23 @@ local function AddShownRow(body, previous, label, storageUnit, key, OnChanged)
 		if OnChanged then
 			OnChanged()
 		end
-	end)
+	end), storageUnit, "elements", key)
 end
 
 local function AddElementColorRow(body, previous, label, storageUnit, key)
-	return AddColorRow(body, previous, label, function()
+	return Track(body, AddColorRow(body, previous, label, function()
 		return ns:GetElementColor(storageUnit, key)
 	end, function(r, g, b)
 		ns:SetElementColor(storageUnit, key, r, g, b)
-	end)
+	end), storageUnit, "colors", key)
 end
 
 local function AddSizeRow(body, previous, label, minValue, maxValue, storageUnit, key)
-	return AddSliderRow(body, previous, label, minValue, maxValue, function()
+	return Track(body, AddSliderRow(body, previous, label, minValue, maxValue, function()
 		return ns:GetElementSize(storageUnit, key)
 	end, function(value)
 		ns:SetElementSize(storageUnit, key, value)
-	end)
+	end), storageUnit, "sizes", key)
 end
 
 local function AddOpacityRow(body, previous, label, GetAlpha, SetAlpha)
@@ -447,11 +602,11 @@ local function AddOpacityRow(body, previous, label, GetAlpha, SetAlpha)
 end
 
 local function AddElementOpacityRow(body, previous, label, storageUnit, key)
-	return AddOpacityRow(body, previous, label, function()
+	return Track(body, AddOpacityRow(body, previous, label, function()
 		return ns:GetElementAlpha(storageUnit, key)
 	end, function(value)
 		ns:SetElementAlpha(storageUnit, key, value)
-	end)
+	end), storageUnit, "alphas", key)
 end
 
 local function AddTagEditRow(body, previous, label, title, GetValue, SetValue)
@@ -471,7 +626,7 @@ local function AddTagEditRow(body, previous, label, title, GetValue, SetValue)
 	end)
 end
 
-local function AddAxisRows(body, previous, label, minValue, maxValue, GetValue, SetValue)
+local function AddAxisRows(body, previous, label, minValue, maxValue, GetValue, SetValue, unit, group, key)
 	local row = previous
 
 	for index, axis in ipairs({ "x", "y" }) do
@@ -480,6 +635,10 @@ local function AddAxisRows(body, previous, label, minValue, maxValue, GetValue, 
 		end, function(value)
 			SetValue(axis, value)
 		end)
+
+		if group then
+			Track(body, row, unit, group, key)
+		end
 	end
 
 	return row
@@ -500,37 +659,37 @@ local function AddFontRows(body, row, storageUnit, key, prefix)
 
 	local minSize, maxSize = ns:GetFontSizeRange()
 
-	row = AddMediaRow(body, row, Label("font"), "font", function()
+	row = Track(body, AddMediaRow(body, row, Label("font"), "font", function()
 		return ns:GetTextFont(storageUnit, key)
 	end, function(name)
 		ns:SetTextFont(storageUnit, key, name)
-	end)
+	end), storageUnit, "fonts", key)
 
 	if storageUnit ~= ALL_KEY then
-		row = AddSliderRow(body, row, Label("font size"), minSize, maxSize, function()
+		row = Track(body, AddSliderRow(body, row, Label("font size"), minSize, maxSize, function()
 			return ns:GetTextFontSize(storageUnit, key)
 		end, function(value)
 			ns:SetTextFontSize(storageUnit, key, value)
-		end)
+		end), storageUnit, "fontSizes", key)
 	end
 
-	row = AddDropdownRow(body, row, Label("outline"), ns:GetFontOutlines(), function()
+	row = Track(body, AddDropdownRow(body, row, Label("outline"), ns:GetFontOutlines(), function()
 		return ns:GetTextOutline(storageUnit, key)
 	end, function(value)
 		ns:SetTextOutline(storageUnit, key, value)
-	end)
+	end), storageUnit, "outlines", key)
 
-	row = AddToggleRow(body, row, Label("shadow"), function()
+	row = Track(body, AddToggleRow(body, row, Label("shadow"), function()
 		return ns:HasTextShadow(storageUnit, key)
 	end, function(value)
 		ns:SetTextShadow(storageUnit, key, value)
-	end)
+	end), storageUnit, "shadows", key)
 
-	return AddToggleRow(body, row, Label("smooth text"), function()
+	return Track(body, AddToggleRow(body, row, Label("smooth text"), function()
 		return ns:IsTextSmooth(storageUnit, key)
 	end, function(value)
 		ns:SetTextSmooth(storageUnit, key, value)
-	end)
+	end), storageUnit, "smoothTexts", key)
 end
 
 local function BuildGeneralPage(body)
@@ -672,11 +831,13 @@ local function AddSideRows(body, row, storageUnit, key, title, sides, matchLabel
 		ReflowBody(body)
 	end)
 
+	Track(body, row, storageUnit, "anchors", key)
+
 	row = AddAxisRows(body, row, title .. " offset", OFFSET_MIN, OFFSET_MAX, function()
 		return ns:GetElementOffset(storageUnit, key)
 	end, function(axis, value)
 		ns:SetElementOffset(storageUnit, key, axis, value)
-	end)
+	end, storageUnit, "offsets", key)
 
 	local gapFrom = #body.controls + 1
 
@@ -733,6 +894,8 @@ local DETAIL_ROWS = {
 			ns:SetPortraitStyle(unit, value)
 			ReflowBody(body)
 		end)
+
+		Track(body, row, unit, "modes", "portrait")
 
 		if shared then
 			return row
@@ -828,6 +991,8 @@ local DETAIL_ROWS = {
 			end, function(value)
 				ns:SetElementWidth(unit, "castbarText", value)
 			end)
+
+			Track(body, row, unit, "widths", "castbarText")
 		end
 
 		AddSection(body, "Cast time")
@@ -871,6 +1036,8 @@ local DETAIL_ROWS = {
 		end, function(value)
 			ns:SetElementColorMode(unit, key, value)
 		end)
+
+		Track(body, row, unit, "modes", key)
 
 		row = AddElementColorRow(body, row, "Custom color", unit, key)
 		row = AddElementOpacityRow(body, row, "Opacity", unit, key)
@@ -963,6 +1130,8 @@ local function BuildElementPage(body, unit, info)
 			end, function(text)
 				ns:SetElementTag(unit, key, text)
 			end)
+
+			Track(body, row, unit, "tags", key)
 		end
 
 		if ns:HasElementAttach(key) then
@@ -971,6 +1140,8 @@ local function BuildElementPage(body, unit, info)
 			end, function(value)
 				ns:SetElementAttach(unit, key, value)
 			end)
+
+			Track(body, row, unit, "attachments", key)
 		end
 
 		if not info.noSize and ns:HasElementSize(key) then
@@ -985,6 +1156,8 @@ local function BuildElementPage(body, unit, info)
 			end, function(value)
 				ns:SetElementWidth(unit, key, value)
 			end)
+
+			Track(body, row, unit, "widths", key)
 		end
 
 		if ns:HasElementLevel(key) then
@@ -995,6 +1168,8 @@ local function BuildElementPage(body, unit, info)
 			end, function(value)
 				ns:SetElementLevel(unit, key, value)
 			end)
+
+			Track(body, row, unit, "levels", key)
 		end
 
 		AddSection(body, "Position")
@@ -1005,6 +1180,8 @@ local function BuildElementPage(body, unit, info)
 			end, function(point)
 				ns:SetElementAnchor(unit, key, point)
 			end)
+
+			Track(body, row, unit, "anchors", key)
 		end
 
 		if ns:HasElementPlacement(key) then
@@ -1014,6 +1191,8 @@ local function BuildElementPage(body, unit, info)
 				ns:SetElementPlacement(unit, key, placement)
 				ReflowBody(body)
 			end)
+
+			Track(body, row, unit, "placements", key)
 		end
 
 		if ns:HasFreePlacement(key) then
@@ -1027,7 +1206,7 @@ local function BuildElementPage(body, unit, info)
 				return ns:GetElementPosition(unit, key)
 			end, function(axis, value)
 				ns:SetElementPosition(unit, key, axis, value)
-			end)
+			end, unit, "positions", key)
 
 			TagShownRows(body, from, IsDetached)
 		end
@@ -1039,7 +1218,7 @@ local function BuildElementPage(body, unit, info)
 				return ns:GetElementOffset(unit, key)
 			end, function(axis, value)
 				ns:SetElementOffset(unit, key, axis, value)
-			end)
+			end, unit, "offsets", key)
 
 			if ns:HasElementPlacement(key) then
 				TagShownRows(body, offsetFrom, IsAttached)
@@ -1055,6 +1234,8 @@ local function BuildElementPage(body, unit, info)
 				ns:SetElementPixelSnapped(unit, key, value)
 			end)
 
+			Track(body, row, unit, "pixels", key)
+
 			TagShownRows(body, from, IsStacked)
 		end
 	end
@@ -1069,6 +1250,8 @@ local function BuildElementPage(body, unit, info)
 		end, function(value)
 			ns:SetElementLayout(unit, key, value)
 		end)
+
+		Track(body, row, unit, "layouts", key)
 	end
 
 	if iconStyle and shared then
@@ -1088,6 +1271,8 @@ local function BuildElementPage(body, unit, info)
 			ns:SetElementColorMode(unit, key, value)
 		end)
 
+		Track(body, row, unit, "modes", key)
+
 		row = AddElementColorRow(body, row, "Custom color", unit, key)
 
 		row = AddExtraRows(COLOR_ROWS, body, row, unit, key, shared)
@@ -1102,17 +1287,23 @@ local function BuildElementPage(body, unit, info)
 			ns:SetElementBackgroundMode(unit, key, value)
 		end)
 
+		Track(body, row, unit, "bgModes", key)
+
 		row = AddColorRow(body, row, "Background color", function()
 			return ns:GetElementBackgroundColor(unit, key)
 		end, function(r, g, b)
 			ns:SetElementBackgroundColor(unit, key, r, g, b)
 		end)
 
+		Track(body, row, unit, "bgColors", key)
+
 		row = AddOpacityRow(body, row, "Background opacity", function()
 			return ns:GetElementBackgroundAlpha(unit, key)
 		end, function(value)
 			ns:SetElementBackgroundAlpha(unit, key, value)
 		end)
+
+		Track(body, row, unit, "bgAlphas", key)
 	end
 
 	if info.tag then
@@ -2037,14 +2228,47 @@ local function BuildAurasPage(body, unit)
 	ShowFields()
 end
 
-local function CreatePage(parent)
+local function CreateBanner(container)
+	local banner = ns:CreateInset(container)
+	banner:SetPoint("TOPLEFT", container, "TOPLEFT", 0, 0)
+	banner:SetPoint("TOPRIGHT", container, "TOPRIGHT", -22, 0)
+	banner:SetHeight(BANNER_HEIGHT)
+	banner:SetCenterColor(0.05, 0.1, 0.18, 0.9)
+	banner:SetBorderColor(SHARED_COLOR[1], SHARED_COLOR[2], SHARED_COLOR[3], 0.8)
+
+	banner.Text = banner:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+
+	banner.Dot = ns:CreateDot(banner, unpack(OWN_COLOR))
+	banner.Dot:SetPoint("RIGHT", banner.Text, "LEFT", -6, 0)
+
+	banner.Chip = ns:CreateChip(banner, "Shared", function()
+		OpenShared()
+	end, unpack(SHARED_COLOR))
+	banner.Chip:SetPoint("LEFT", banner.Text, "RIGHT", 6, 0)
+
+	banner.ShareButton = CreateUndoButton(banner, SHARED_COLOR, "Use Shared settings for this page", function()
+		ShareFields(container.content.unit, container.content.fields)
+	end)
+	banner.ShareButton:SetPoint("RIGHT", banner, "RIGHT", -ROW_BUTTON_INSET, 0)
+
+	return banner
+end
+
+local function CreatePage(parent, unit)
 	local container = CreateFrame("Frame", nil, parent)
 	container:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -PAGE_GAP)
 	container:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
 	container:Hide()
 
+	local top = 0
+
+	if unit ~= ALL_KEY then
+		container.banner = CreateBanner(container)
+		top = BANNER_HEIGHT + PAGE_GAP
+	end
+
 	local scroll = CreateFrame("ScrollFrame", nil, container)
-	scroll:SetPoint("TOPLEFT", container, "TOPLEFT", 0, 0)
+	scroll:SetPoint("TOPLEFT", container, "TOPLEFT", 0, -top)
 	scroll:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -22, 0)
 	scroll:EnableMouseWheel(true)
 
@@ -2076,12 +2300,13 @@ local function ShowPage(unit, section, Build, info)
 	local page = pages[pageKey]
 
 	if not page then
-		page = CreatePage(content)
+		page = CreatePage(content, unit)
 		pages[pageKey] = page
 	end
 
 	if not page.built then
 		page.built = true
+		page.content.unit = unit
 		Build(page.content, unit, info)
 		page.content:SetHeight(page.content.contentHeight)
 	end
@@ -2090,8 +2315,10 @@ local function ShowPage(unit, section, Build, info)
 		other:SetShown(other == page)
 	end
 
+	currentPage = page
 	RefreshPage(page)
 	UpdateScrollBar(page.scroll, page.scrollBar, page.content)
+	QueueMarks()
 end
 
 local PAGE_BUILDERS = {
@@ -2135,10 +2362,56 @@ local function GetListButton(index)
 	return button
 end
 
+local function PageKeys(element)
+	local keys = { element.key }
+
+	if element.key == CUSTOM_TEXT_SECTION then
+		for index, entry in ipairs(CustomTextEntries()) do
+			keys[index] = entry.key
+		end
+	end
+
+	for _, child in ipairs(ns.ELEMENT_CHILDREN[element.key] or EMPTY) do
+		keys[#keys + 1] = child
+	end
+
+	return keys
+end
+
+local function PageHasOwn(unit, element)
+	if not element then
+		for _, field in ipairs(FRAME_FIELDS) do
+			if unit ~= ALL_KEY and ns:ReadUnit(unit, field) ~= nil then
+				return true
+			end
+		end
+
+		return false
+	end
+
+	for _, key in ipairs(PageKeys(element)) do
+		for _, group in ipairs(ns.ELEMENT_GROUPS) do
+			if ns:ReadNested(unit, group, key) ~= nil or ns:IsOverridden(unit, group, key) then
+				return true
+			end
+		end
+	end
+
+	return false
+end
+
 function RefreshListLabels()
+	local unit = UNITS[unitIndex].key
+
 	for _, button in ipairs(buttons) do
 		if button:IsShown() then
 			button.Label:SetText(button.entry.label)
+
+			if PageHasOwn(unit, button.element) then
+				button:SetDot(unpack(OWN_COLOR))
+			else
+				button:SetDot()
+			end
 		end
 	end
 end
@@ -2153,6 +2426,19 @@ local SHARED_PAGES = {
 
 local function HasSharedPage(key)
 	return SHARED_PAGES[key] or ns:HasElementColorMode(key) or ns:HasElementBackground(key) or ns:HasElementLayout(key)
+end
+
+function OpenShared()
+	local element = selectedElement
+
+	unitTabs:SelectTab(1)
+
+	for index, button in ipairs(buttons) do
+		if button:IsShown() and button.element == element then
+			SelectSection(index)
+			return
+		end
+	end
 end
 
 local function BuildList()
@@ -2406,11 +2692,11 @@ local function BuildWindow()
 		labels[index] = info.label
 	end
 
-	local tabs = ns:CreateTabSystem(frame, labels, function(index)
+	unitTabs = ns:CreateTabSystem(frame, labels, function(index)
 		unitIndex = index
 		BuildList()
 	end)
-	tabs:SetPoint("TOPLEFT", frame, "TOPLEFT", 32, -27)
+	unitTabs:SetPoint("TOPLEFT", frame, "TOPLEFT", 32, -27)
 
 	listScroll = CreateFrame("ScrollFrame", nil, frame)
 	ns:SetSize(listScroll, LIST_WIDTH, LIST_HEIGHT)
@@ -2447,7 +2733,7 @@ local function BuildWindow()
 
 	table.insert(UISpecialFrames, WINDOW_NAME)
 
-	tabs:SelectTab(1)
+	unitTabs:SelectTab(1)
 
 	return frame
 end
