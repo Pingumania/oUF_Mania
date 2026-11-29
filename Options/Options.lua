@@ -11,6 +11,7 @@ local PAGE_GAP = 6
 local PAGE_WIDTH = 640
 
 local ROW_HEIGHT = 38
+local ANCHOR_ROW_HEIGHT = 76
 local ROW_SPACING = 4
 local SECTION_GAP = 10
 local PAGE_BOTTOM = 6
@@ -390,6 +391,7 @@ local function ShowMarks()
 	end
 
 	for _, card in ipairs(root.cards) do
+		card.CopyButton:SetShown(card.CanCopy())
 		card.ResetButton:SetShown(card.canReset)
 		card.ShareButton:SetShown(card.canShare)
 		card:SetButtons(card.buttons)
@@ -435,20 +437,47 @@ local function CreateUndoButton(parent, color, tooltip, onClick)
 	return ns:CreateIconButton(parent, ns.ICON_UNDO, onClick, tooltip, unpack(color))
 end
 
-local function AddSection(body, title)
+local function CopyTargets(root)
+	local options = {}
+
+	for _, unit in ipairs(ns.UNIT_KEYS) do
+		if unit ~= root.unit and ns:HasElement(unit, root.section) then
+			options[#options + 1] = { value = unit, label = UNIT_LABELS[unit] }
+		end
+	end
+
+	return options
+end
+
+local function CopyButtonText(count)
+	return count == 1 and "Copy to 1 unit" or string.format("Copy to %d units", count)
+end
+
+local function AddSection(body, title, noCopy)
 	local root = body.root or body
 	local card = ns:CreateSectionCard(body, title, function()
 		ReflowBody(body)
 	end)
 
 	card.fields = {}
+	card.CopyButton = ns:CreateIconButton(card.Header, ns.ICON_COPY, function(button)
+		ns:ShowChecklistMenu(button, CopyTargets(root), CopyButtonText, function(units)
+			ns:CopySection(root.unit, units, card.fields)
+			AfterReset()
+		end)
+	end, "Copy to other units")
+	card.copyable = not noCopy and root.unit ~= ALL_KEY
+
+	function card.CanCopy()
+		return card.copyable and #card.fields > 0 and #CopyTargets(root) > 0
+	end
 	card.ResetButton = CreateUndoButton(card.Header, OWN_COLOR, "Reset this section to defaults", function()
 		ResetFields(root.unit, card.fields)
 	end)
 	card.ShareButton = CreateUndoButton(card.Header, SHARED_COLOR, "Use Shared settings for this section", function()
 		ShareFields(root.unit, card.fields)
 	end)
-	card.buttons = { card.ResetButton, card.ShareButton }
+	card.buttons = { card.CopyButton, card.ResetButton, card.ShareButton }
 
 	body.card = card
 	root.cards[#root.cards + 1] = card
@@ -474,7 +503,7 @@ local function FieldState(unit, field)
 	return nil, false, false
 end
 
-local function Track(body, row, unit, group, element)
+local function Track(body, row, unit, group, element, otherGroup)
 	local root = body.root or body
 	local card = body.card
 	local fields = { { group, element } }
@@ -487,15 +516,29 @@ local function Track(body, row, unit, group, element)
 	end)
 	local buttons = { reset, share }
 
-	dot:SetPoint("RIGHT", row.Label, "LEFT", -MARK_GAP, 0)
-	root.fields[#root.fields + 1] = fields[1]
+	if otherGroup then
+		fields[2] = { otherGroup, element }
+	end
 
-	if card then
-		card.fields[#card.fields + 1] = fields[1]
+	dot:SetPoint("RIGHT", row.Label, "LEFT", -MARK_GAP, 0)
+
+	for _, field in ipairs(fields) do
+		root.fields[#root.fields + 1] = field
+
+		if card then
+			card.fields[#card.fields + 1] = field
+		end
 	end
 
 	root.marks[#root.marks + 1] = function()
 		local color, canReset, canShare = FieldState(unit, fields[1])
+		local otherColor, otherReset, otherShare
+
+		if fields[2] then
+			otherColor, otherReset, otherShare = FieldState(unit, fields[2])
+			color = (color == OWN_COLOR or otherColor == OWN_COLOR) and OWN_COLOR or color or otherColor
+			canReset, canShare = canReset or otherReset, canShare or otherShare
+		end
 
 		dot:SetShown(color ~= nil)
 
@@ -644,6 +687,19 @@ local function AddAxisRows(body, previous, label, minValue, maxValue, GetValue, 
 	return row
 end
 
+local function AddAnchorRow(body, previous, label, minValue, maxValue, GetValue, SetValue)
+	local row = CreateRow(body, previous, label, ANCHOR_ROW_HEIGHT)
+	local picker = ns:CreateAnchorPicker(row, GetValue, SetValue, minValue, maxValue)
+
+	picker:SetPoint("LEFT", row, "LEFT", CONTROL_COLUMN, 0)
+
+	body.refreshers[#body.refreshers + 1] = function()
+		picker:Refresh()
+	end
+
+	return RegisterControl(body, row, picker)
+end
+
 local function AddMediaRow(body, previous, label, mediaType, GetValue, SetValue)
 	return AddControlRow(body, previous, label, DROPDOWN_OFFSET, function(row)
 		return ns:CreateMediaDropdown(row, mediaType, GetValue, SetValue)
@@ -759,7 +815,7 @@ local function BuildFramePage(body, unit)
 		end)
 	end
 
-	AddSection(body, "Position")
+	AddSection(body, "Position", true)
 
 	AddAxisRows(body, nil, "Position", POSITION_MIN, POSITION_MAX, function()
 		return ns:GetUnitOffset(unit)
@@ -1172,9 +1228,12 @@ local function BuildElementPage(body, unit, info)
 			Track(body, row, unit, "levels", key)
 		end
 
-		AddSection(body, "Position")
+		AddSection(body, "Position", true)
 
-		if ns:HasElementAnchor(key) and not info.noAnchor then
+		local hasAnchor = ns:HasElementAnchor(key) and not info.noAnchor
+		local anchorGrid = hasAnchor and not info.tag and not info.noOffset
+
+		if hasAnchor and not anchorGrid then
 			row = AddDropdownRow(body, row, info.tag and "Alignment" or "Anchor", AnchorOptions(key), function()
 				return ns:GetElementAnchor(unit, key)
 			end, function(point)
@@ -1198,31 +1257,57 @@ local function BuildElementPage(body, unit, info)
 		if ns:HasFreePlacement(key) then
 			local from = #body.controls + 1
 
+			row = AddDropdownRow(body, row, "Anchor frame", ns:GetAnchorFrames(), function()
+				return ns:GetElementAnchorFrame(unit, key)
+			end, function(value)
+				ns:SetElementAnchorFrame(unit, key, value)
+			end)
+
+			Track(body, row, unit, "anchorFrames", key)
+			TagRows(body, from, IsDetached)
+
+			from = #body.controls + 1
+
 			if not info.noWidth then
 				row = AddSizeRow(body, row, "Width", 40, 400, unit, key .. "Width")
 			end
 
-			row = AddAxisRows(body, row, "Position", POSITION_MIN, POSITION_MAX, function()
-				return ns:GetElementPosition(unit, key)
-			end, function(axis, value)
-				ns:SetElementPosition(unit, key, axis, value)
-			end, unit, "positions", key)
+			row = AddAnchorRow(body, row, "Anchor", POSITION_MIN, POSITION_MAX, function()
+				local x, y = ns:GetElementPosition(unit, key)
+				return ns:GetElementPositionPoint(unit, key), x, y
+			end, function(point, x, y)
+				ns:SetElementPositionPoint(unit, key, point)
+				ns:SetElementPosition(unit, key, "x", x)
+				ns:SetElementPosition(unit, key, "y", y)
+			end)
 
+			Track(body, row, unit, "positions", key)
 			TagShownRows(body, from, IsDetached)
 		end
 
-		if not info.noOffset then
-			local offsetFrom = #body.controls + 1
+		local offsetFrom = #body.controls + 1
 
+		if anchorGrid then
+			row = AddAnchorRow(body, row, "Anchor", OFFSET_MIN, OFFSET_MAX, function()
+				local x, y = ns:GetElementOffset(unit, key)
+				return ns:GetElementAnchor(unit, key), x, y
+			end, function(point, x, y)
+				ns:SetElementAnchor(unit, key, point)
+				ns:SetElementOffset(unit, key, "x", x)
+				ns:SetElementOffset(unit, key, "y", y)
+			end)
+
+			Track(body, row, unit, "anchors", key, "offsets")
+		elseif not info.noOffset then
 			row = AddAxisRows(body, row, "Offset", OFFSET_MIN, OFFSET_MAX, function()
 				return ns:GetElementOffset(unit, key)
 			end, function(axis, value)
 				ns:SetElementOffset(unit, key, axis, value)
 			end, unit, "offsets", key)
+		end
 
-			if ns:HasElementPlacement(key) then
-				TagShownRows(body, offsetFrom, IsAttached)
-			end
+		if ns:HasElementPlacement(key) then
+			TagShownRows(body, offsetFrom, IsAttached)
 		end
 
 		if ns:HasElementPixelSnap(key) then
@@ -2307,6 +2392,7 @@ local function ShowPage(unit, section, Build, info)
 	if not page.built then
 		page.built = true
 		page.content.unit = unit
+		page.content.section = section
 		Build(page.content, unit, info)
 		page.content:SetHeight(page.content.contentHeight)
 	end
