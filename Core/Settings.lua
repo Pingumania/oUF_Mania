@@ -189,6 +189,22 @@ function ns:ClearOverrides(unit, fields)
 	RefreshFields(unit)
 end
 
+function ns:CopySection(fromUnit, toUnits, fields)
+	local group, element, value, key
+
+	for _, toUnit in ipairs(toUnits) do
+		for _, field in ipairs(fields) do
+			group, element = field[1], field[2]
+			value = ns:ReadNested(fromUnit, group, element)
+			key = UseDefaultKey(group, element)
+			ns:StoreNested(toUnit, group, element, type(value) == "table" and CopyTable(value) or value)
+			ns:StoreNested(toUnit, USE_DEFAULT, key, ns:ReadNested(fromUnit, USE_DEFAULT, key))
+		end
+	end
+
+	RefreshFields()
+end
+
 function ns:ResetToDefaults(unit, fields)
 	local group, element
 
