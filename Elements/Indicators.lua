@@ -460,7 +460,7 @@ local ROLE_ICON_STYLES = {
 		DAMAGER = "groupfinder-icon-role-micro-dps" },
 }
 
-local ROLE_STYLE_DEFAULT = ROLE_ICON_STYLES[1].value
+local ROLE_STYLE_DEFAULT = "journal"
 
 function ns:GetRoleIconStyles()
 	return ROLE_ICON_STYLES

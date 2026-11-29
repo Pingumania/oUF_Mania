@@ -126,22 +126,25 @@ local GROUP_DEFAULTS = {
 	onlyDispellable = true,
 }
 
-local TARGET_GROUPS = {
-	{ id = 1, label = "Buffs", type = "HELPFUL", max = 32, size = 20 },
-	{ id = 2, label = "Debuffs", type = "HARMFUL", max = 16, attach = 1, size = 20 },
-}
-
-local MEMBER_GROUPS = {
-	{ id = 1, label = "Debuffs", type = "HARMFUL", max = 4, size = 15, spacing = 2, perRow = 4,
-		point = "RIGHT" },
-}
-
 local UNIT_GROUPS = {
-	[ns.ALL_KEY] = TARGET_GROUPS,
-	target = TARGET_GROUPS,
-	focus = TARGET_GROUPS,
-	pet = MEMBER_GROUPS,
-	party = MEMBER_GROUPS,
+	target = {
+		{ id = 1, label = "Buffs", type = "HELPFUL", max = 6, perRow = 6, size = 28, y = -3, spacing = 2,
+			rowSpacing = 2, duration = true, edge = "default" },
+		{ id = 2, label = "Debuffs", type = "HARMFUL", max = 5, perRow = 5, attach = 1, size = 32, y = -3,
+			rowSpacing = 2, duration = true, onlyDispellable = false },
+	},
+	focus = {
+		{ id = 1, label = "Buffs", type = "HELPFUL", max = 32, size = 20 },
+		{ id = 2, label = "Debuffs", type = "HARMFUL", max = 16, attach = 1, size = 20, y = -3 },
+	},
+	pet = {
+		{ id = 1, label = "Debuffs", type = "HARMFUL", max = 4, size = 15, spacing = 2, perRow = 4,
+			point = "RIGHT" },
+	},
+	party = {
+		{ id = 1, label = "Debuffs", type = "HARMFUL", max = 4, size = 33, spacing = 2, perRow = 4,
+			point = "RIGHT", x = 3 },
+	},
 }
 
 local FLIPPED = {

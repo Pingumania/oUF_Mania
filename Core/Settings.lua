@@ -267,7 +267,13 @@ function ns:SetHealerPowerOnly(key, enabled)
 end
 
 function ns:IsHidingFriendlyNPCPower(key)
-	return not not ns:ReadUnit(key, "hideFriendlyNPCPower")
+	local hidden = ns:ReadUnit(key, "hideFriendlyNPCPower")
+
+	if hidden == nil then
+		return not not (ns.Defaults.units[key] or EMPTY).hideFriendlyNPCPower
+	end
+
+	return hidden
 end
 
 function ns:SetHideFriendlyNPCPower(key, enabled)
@@ -276,7 +282,9 @@ function ns:SetHideFriendlyNPCPower(key, enabled)
 end
 
 function ns:GetUnitOffset(key)
-	return ns:ReadUnit(key, "posX") or 0, ns:ReadUnit(key, "posY") or 0
+	local defaults = ns.Defaults.units[key] or EMPTY
+
+	return ns:ReadUnit(key, "posX") or defaults.posX or 0, ns:ReadUnit(key, "posY") or defaults.posY or 0
 end
 
 function ns:SetUnitOffset(key, axis, value)
@@ -372,7 +380,8 @@ function ns:SetElementOffset(unit, element, axis, value)
 end
 
 function ns:GetElementPosition(unit, element)
-	return ReadAxes(unit, "positions", element, Info(element).position or EMPTY)
+	local default = Info(element).position or EMPTY
+	return ReadAxes(unit, "positions", element, default[unit] or default)
 end
 
 function ns:SetElementPosition(unit, element, axis, value)
@@ -472,7 +481,7 @@ function ns:HasElementWidth(element)
 end
 
 function ns:GetElementWidth(unit, element)
-	return ns:ReadElement(unit, "widths", element) or 0
+	return ns:ReadElement(unit, "widths", element) or UnitDefault(unit, element, "width") or 0
 end
 
 function ns:SetElementWidth(unit, element, width)
@@ -586,7 +595,7 @@ function ns:SetTextFont(unit, element, font)
 end
 
 function ns:GetTextFontSize(unit, element)
-	return ns:ReadElement(unit, "fontSizes", element) or ns.Defaults.fontSize
+	return ns:ReadElement(unit, "fontSizes", element) or Info(element).fontSize or ns.Defaults.fontSize
 end
 
 function ns:SetTextFontSize(unit, element, size)
