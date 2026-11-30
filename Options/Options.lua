@@ -140,16 +140,8 @@ local SWING_BAR_COLORS = {
 	{ key = "swingtimerRanged", label = "Ranged color" },
 }
 
-local ICON_SIDES = {
-	{ value = "LEFT", label = "Left" },
-	{ value = "RIGHT", label = "Right" },
-}
-
-local SHIELD_SIDES = {
-	{ value = "LEFT", label = "Left" },
-	{ value = "CENTER", label = "Center" },
-	{ value = "RIGHT", label = "Right" },
-}
+local ICON_SIDES = { "LEFT", "RIGHT" }
+local SHIELD_SIDES = { "LEFT", "CENTER", "RIGHT" }
 
 local GROWTH_OPTIONS = {
 	{ value = "DOWN", label = "Down" },
@@ -731,9 +723,9 @@ local function AddAxisRows(body, previous, label, minValue, maxValue, GetValue, 
 	return row
 end
 
-local function AddAnchorRow(body, previous, label, minValue, maxValue, GetValue, SetValue)
+local function AddAnchorRow(body, previous, label, minValue, maxValue, GetValue, SetValue, points)
 	local row = CreateRow(body, previous, label, ANCHOR_ROW_HEIGHT)
-	local picker = ns:CreateAnchorPicker(row, GetValue, SetValue, minValue, maxValue)
+	local picker = ns:CreateAnchorPicker(row, GetValue, SetValue, minValue, maxValue, points)
 
 	picker:SetPoint("LEFT", row, "LEFT", CONTROL_COLUMN, 0)
 
@@ -924,20 +916,17 @@ end
 local function AddSideRows(body, row, storageUnit, key, title, sides, matchLabel, IsShown)
 	local from = #body.controls + 1
 
-	row = AddDropdownRow(body, row, title .. " side", sides, function()
-		return ns:GetElementAnchor(storageUnit, key)
-	end, function(point)
+	row = AddAnchorRow(body, row, "Anchor", OFFSET_MIN, OFFSET_MAX, function()
+		local x, y = ns:GetElementOffset(storageUnit, key)
+		return ns:GetElementAnchor(storageUnit, key), x, y
+	end, function(point, x, y)
 		ns:SetElementAnchor(storageUnit, key, point)
+		ns:SetElementOffset(storageUnit, key, "x", x)
+		ns:SetElementOffset(storageUnit, key, "y", y)
 		ReflowBody(body)
-	end)
+	end, sides)
 
-	Track(body, row, storageUnit, "anchors", key)
-
-	row = AddAxisRows(body, row, title .. " offset", OFFSET_MIN, OFFSET_MAX, function()
-		return ns:GetElementOffset(storageUnit, key)
-	end, function(axis, value)
-		ns:SetElementOffset(storageUnit, key, axis, value)
-	end, storageUnit, "offsets", key)
+	Track(body, row, storageUnit, "anchors", key, "offsets")
 
 	local gapFrom = #body.controls + 1
 
@@ -1332,7 +1321,7 @@ local function BuildElementPage(body, unit, info)
 			end)
 
 			Track(body, row, unit, "positions", key)
-			TagShownRows(body, from, IsDetached)
+			TagRows(body, from, IsDetached)
 		end
 
 		local offsetFrom = #body.controls + 1
