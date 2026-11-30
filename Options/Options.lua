@@ -482,7 +482,7 @@ local function AddSection(body, title, noCopy, whole)
 	card.fields = {}
 	card.whole = whole
 	card.CopyButton = ns:CreateIconButton(card.Header, ns.ICON_COPY, function(button)
-		ns:ShowChecklistMenu(button, CopyTargets(root), CopyButtonText, function(units)
+		ns:ShowChecklistPopup(button, "Copy " .. title .. " to", "Layout and own look settings", CopyTargets(root), CopyButtonText, function(units)
 			ns:CopySection(root.unit, units, card.fields)
 
 			if whole then
