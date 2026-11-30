@@ -3,7 +3,7 @@ local _, ns = ...
 local WINDOW_NAME = "oUF_ManiaOptionsFrame"
 
 local LIST_WIDTH = 199
-local LIST_HEIGHT = 430
+local LIST_HEIGHT = 658
 
 local LIST_SPACING = 2
 
@@ -28,6 +28,8 @@ local CONTROL_COLUMN = 250
 local DROPDOWN_OFFSET = 32
 
 local BUTTON_HEIGHT = 22
+local HEADER_BUTTON_X = -14
+local HEADER_BUTTON_Y = -18
 local TAG_BUTTON_WIDTH = 30
 
 local OFFSET_MIN, OFFSET_MAX = -200, 200
@@ -162,6 +164,7 @@ local listScroll
 local listScrollBar
 local header
 local previewButton
+local defaultsButton
 local selectedElement
 local currentPage
 local marksPending
@@ -221,17 +224,22 @@ end
 local function RefreshPreviewButton()
 	local mode, unit, element = PreviewMode()
 
-	previewButton:SetShown(mode ~= nil)
+	local previewing = IsPreviewing(mode, unit, element)
 
-	if IsPreviewing(mode, unit, element) then
-		previewButton:SetText("Stop preview")
+	previewButton:SetShown(mode ~= nil)
+	previewButton:SetSelected(previewing)
+
+	if previewing then
+		previewButton.tooltip = "Stop preview"
 	elseif mode == "element" then
-		previewButton:SetText("Preview")
+		previewButton.tooltip = "Preview"
 	elseif mode == "group" then
-		previewButton:SetText("Preview group")
+		previewButton.tooltip = "Preview group"
 	else
-		previewButton:SetText("Preview all")
+		previewButton.tooltip = "Preview all"
 	end
+
+	ns:AlignButtons({ previewButton, defaultsButton }, "TOPRIGHT", HEADER_BUTTON_X, HEADER_BUTTON_Y)
 end
 
 local function TogglePreview()
@@ -2800,7 +2808,7 @@ StaticPopupDialogs[DELETE_POPUP] = {
 
 local function BuildWindow()
 	local frame = CreateFrame("Frame", WINDOW_NAME, UIParent, "DefaultPanelFlatTemplate")
-	ns:SetSize(frame, 920, 532)
+	ns:SetSize(frame, 920, 760)
 	ns:SetPoint(frame, "CENTER", UIParent, "CENTER", 0, 0)
 	frame:SetFrameStrata("HIGH")
 	frame:SetToplevel(true)
@@ -2823,7 +2831,7 @@ local function BuildWindow()
 
 	local titleClose = CreateFrame("Button", nil, frame, "UIPanelCloseButtonDefaultAnchors")
 
-	local inner = ns:CreateTabContainer(frame, 454)
+	local inner = ns:CreateTabContainer(frame, 682)
 	inner:SetPoint("TOPLEFT", frame, "TOPLEFT", 17, -64)
 
 	local labels = {}
@@ -2861,15 +2869,11 @@ local function BuildWindow()
 
 	header = ns:CreateSettingsHeader(content)
 
-	local defaults = header.DefaultsButton
-	defaults:Show()
-	defaults:SetScript("OnClick", function()
-		StaticPopup_Show(DEFAULTS_POPUP)
-	end)
+	previewButton = ns:CreateIconButton(header, ns.ICON_VISUAL, TogglePreview, "Preview")
 
-	previewButton = ns:CreateButton(header, "Preview", TogglePreview)
-	previewButton:SetSize(110, BUTTON_HEIGHT)
-	previewButton:SetPoint("RIGHT", defaults, "LEFT", -6, 0)
+	defaultsButton = ns:CreateIconButton(header, ns.ICON_UNDO, function()
+		StaticPopup_Show(DEFAULTS_POPUP)
+	end, "Reset to defaults", OWN_COLOR[1], OWN_COLOR[2], OWN_COLOR[3])
 
 	table.insert(UISpecialFrames, WINDOW_NAME)
 
