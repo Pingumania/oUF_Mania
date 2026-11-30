@@ -84,15 +84,15 @@ local DISPEL_ROWS = {
 }
 
 local ELEMENTS = {
-	{ key = "healthbar", label = "Health bar", noShow = true, noOffset = true },
-	{ key = "powerbar", label = "Power bar", bar = true, noShow = true, noOffset = true },
+	{ key = "healthbar", label = "Health bar", section = "Bar", noShow = true, noOffset = true },
+	{ key = "powerbar", label = "Power bar", section = "Bar", bar = true, noShow = true, noOffset = true },
 	{ key = CUSTOM_TEXT_SECTION, label = "Text" },
 	{ key = ns.PREDICTION_SECTION, label = "Health prediction" },
 	{ key = "portrait", label = "Portrait", noOffset = true, noAnchor = true, noSize = true },
-	{ key = "castbar", label = "Cast bar", noSize = true, noWidth = true },
+	{ key = "castbar", label = "Cast bar", section = "Bar", noSize = true, noWidth = true },
 	{ key = ns.AURA_SECTION, label = "Auras" },
-	{ key = ns.CLASS_SLOT, label = "Class resource", bar = true },
-	{ key = ns.POWER_SLOT, label = "Additional power", bar = true },
+	{ key = ns.CLASS_SLOT, label = "Class resource", section = "Bar", bar = true },
+	{ key = ns.POWER_SLOT, label = "Additional power", section = "Bar", bar = true },
 	{ key = "resting", label = "Resting icon" },
 	{ key = "combat", label = "Combat icon" },
 	{ key = "leader", label = "Leader icon" },
@@ -124,7 +124,7 @@ local LIST_GROUPS = {
 if C_SwingTimer then
 	for index, info in ipairs(ELEMENTS) do
 		if info.key == ns.POWER_SLOT then
-			table.insert(ELEMENTS, index + 1, { key = "swingtimer", label = "Swing timer", bar = true })
+			table.insert(ELEMENTS, index + 1, { key = "swingtimer", label = "Swing timer", section = "Bar", bar = true })
 			break
 		end
 	end
@@ -540,7 +540,7 @@ local function FieldState(unit, field)
 
 	if own or overridden then
 		return OWN_COLOR, own, overridden
-	elseif ns:IsChanged(unit, group, element) then
+	elseif ns:IsSharedGroup(group) then
 		return SHARED_COLOR, false, false
 	end
 
@@ -978,65 +978,12 @@ local function AddCastbarIconRows(body, row, storageUnit, key, noun, sides)
 	return AddSideRows(body, row, storageUnit, key, noun:gsub("^%l", string.upper), sides, "Match " .. noun .. " to cast bar height", IsShown)
 end
 
-local DETAIL_ROWS = {
-	portrait = function(body, row, unit, key, shared)
-		local function IsShown()
-			return ns:IsElementShown(unit, key)
-		end
-
-		AddSection(body, "Portrait")
-
-		local from = #body.controls + 1
-
-		row = AddDropdownRow(body, row, "Style", ns:GetPortraitStyles(), function()
-			return ns:GetPortraitStyle(unit)
-		end, function(value)
-			ns:SetPortraitStyle(unit, value)
-			ReflowBody(body)
-		end)
-
-		Track(body, row, unit, "modes", "portrait")
-
-		if shared then
-			return row
-		end
-
-		TagRows(body, from, IsShown)
-
-		from = #body.controls + 1
-
-		row = AddShownRow(body, row, "Mirror portrait", unit, "portraitMirror")
-
-		TagRows(body, from, function()
-			return IsShown() and ns:GetPortraitStyle(unit) == "portrait"
-		end)
-
-		return AddSideRows(body, row, unit, key, "Portrait", ICON_SIDES, "Match portrait to frame height", IsShown)
-	end,
+local MAIN_ROWS = {
 	castbar = function(body, row, unit, key, shared)
 		local function IsBoxed()
 			local placement = ns:GetElementPlacement(unit, key)
 			return placement == ns.PLACEMENT_OUTSIDE or placement == ns.PLACEMENT_FREE
 		end
-
-		if not shared then
-			AddSection(body, "Icon")
-			row = AddCastbarIconRows(body, row, unit, "castbarIcon", "icon", ICON_SIDES)
-		end
-
-		AddSection(body, "Shield")
-
-		if not shared then
-			row = AddCastbarIconRows(body, row, unit, "castbarShield", "shield", SHIELD_SIDES)
-		else
-			row = AddDropdownRow(body, row, "Shield style", ns:GetShieldStyles(), function()
-				return ns:GetShieldStyle()
-			end, function(value)
-				ns:SetShieldStyle(value)
-			end)
-		end
-
-		AddSection(body, "Bar")
 
 		if shared then
 			row = AddToggleRow(body, row, "Show spark", function()
@@ -1080,6 +1027,63 @@ local DETAIL_ROWS = {
 			if unit == "player" then
 				row = AddShownRow(body, row, "Show latency", unit, "castbarLatency")
 			end
+		end
+
+		return row
+	end,
+}
+
+local DETAIL_ROWS = {
+	portrait = function(body, row, unit, key, shared)
+		local function IsShown()
+			return ns:IsElementShown(unit, key)
+		end
+
+		AddSection(body, "Portrait")
+
+		local from = #body.controls + 1
+
+		row = AddDropdownRow(body, row, "Style", ns:GetPortraitStyles(), function()
+			return ns:GetPortraitStyle(unit)
+		end, function(value)
+			ns:SetPortraitStyle(unit, value)
+			ReflowBody(body)
+		end)
+
+		Track(body, row, unit, "modes", "portrait")
+
+		if shared then
+			return row
+		end
+
+		TagRows(body, from, IsShown)
+
+		from = #body.controls + 1
+
+		row = AddShownRow(body, row, "Mirror portrait", unit, "portraitMirror")
+
+		TagRows(body, from, function()
+			return IsShown() and ns:GetPortraitStyle(unit) == "portrait"
+		end)
+
+		return AddSideRows(body, row, unit, key, "Portrait", ICON_SIDES, "Match portrait to frame height", IsShown)
+	end,
+	castbar = function(body, row, unit, key, shared)
+		if not shared then
+			AddSection(body, "Icon")
+			row = AddCastbarIconRows(body, row, unit, "castbarIcon", "icon", ICON_SIDES)
+		end
+
+		AddSection(body, "Shield")
+
+		if not shared then
+			row = AddCastbarIconRows(body, row, unit, "castbarShield", "shield", SHIELD_SIDES)
+		else
+			row = AddDropdownRow(body, row, "Shield style", ns:GetShieldStyles(), function()
+				return ns:GetShieldStyle()
+			end, function(value)
+				ns:SetShieldStyle(value)
+			end)
 		end
 
 		AddSection(body, "Spell name")
@@ -1216,7 +1220,7 @@ local function BuildElementPage(body, unit, info)
 	end
 
 	if not shared then
-		AddSection(body, "General")
+		AddSection(body, info.section or "General")
 
 		if not info.noShow then
 			row = AddShownRow(body, nil, "Show", unit, key, function()
@@ -1271,6 +1275,8 @@ local function BuildElementPage(body, unit, info)
 
 			Track(body, row, unit, "levels", key)
 		end
+
+		row = AddExtraRows(MAIN_ROWS, body, row, unit, key, shared)
 
 		AddSection(body, "Position", true)
 
@@ -1367,6 +1373,11 @@ local function BuildElementPage(body, unit, info)
 
 			TagShownRows(body, from, IsStacked)
 		end
+	end
+
+	if shared and MAIN_ROWS[key] then
+		AddSection(body, info.section or "General")
+		row = AddExtraRows(MAIN_ROWS, body, row, unit, key, shared)
 	end
 
 	row = AddExtraRows(DETAIL_ROWS, body, row, unit, key, shared)
