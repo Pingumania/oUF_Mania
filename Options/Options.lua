@@ -551,6 +551,56 @@ local function Track(body, row, unit, group, element, otherGroup)
 		ShareFields(unit, fields)
 	end)
 	local buttons = { reset, share }
+	local badge
+
+	local function OverrideUnits()
+		local units = {}
+
+		for _, other in ipairs(ns.UNIT_KEYS) do
+			for _, field in ipairs(fields) do
+				if ns:IsOverridden(other, field[1], field[2]) then
+					units[#units + 1] = other
+					break
+				end
+			end
+		end
+
+		return units
+	end
+
+	if unit == ALL_KEY then
+		badge = ns:CreateChip(row, "0", function(self)
+			local items = {}
+
+			for _, other in ipairs(OverrideUnits()) do
+				items[#items + 1] = { text = "Reset " .. UNIT_LABELS[other], func = function()
+					ShareFields(other, fields)
+				end }
+			end
+
+			items[#items + 1] = { text = "Reset all", func = function()
+				for _, other in ipairs(OverrideUnits()) do
+					ns:ClearOverrides(other, fields)
+				end
+
+				AfterReset()
+			end }
+
+			ns:ShowMenu(self, items)
+		end, unpack(OWN_COLOR))
+		badge:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText("Units with their own value")
+
+			for _, other in ipairs(OverrideUnits()) do
+				GameTooltip:AddLine(UNIT_LABELS[other], 1, 1, 1)
+			end
+
+			GameTooltip:Show()
+		end)
+		badge:SetScript("OnLeave", GameTooltip_Hide)
+		buttons[3] = badge
+	end
 
 	if otherGroup then
 		fields[2] = { otherGroup, element }
@@ -584,6 +634,14 @@ local function Track(body, row, unit, group, element, otherGroup)
 
 		reset:SetShown(canReset)
 		share:SetShown(canShare)
+
+		if badge then
+			local count = #OverrideUnits()
+
+			badge:SetText(tostring(count))
+			badge:SetShown(count > 0)
+		end
+
 		ns:AlignButtons(buttons, "RIGHT", -ROW_BUTTON_INSET, 0)
 
 		if card then
