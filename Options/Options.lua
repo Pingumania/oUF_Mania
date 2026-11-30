@@ -6,6 +6,10 @@ local LIST_WIDTH = 199
 local LIST_HEIGHT = 658
 
 local LIST_SPACING = 2
+local LIST_HEADER_HEIGHT = 30
+local LIST_GROUP_GAP = 8
+local SEARCH_WIDTH = 150
+local SEARCH_HEIGHT = 20
 
 local PAGE_GAP = 6
 local PAGE_WIDTH = 640
@@ -110,6 +114,13 @@ local ELEMENTS = {
 	{ key = ns.PRIORITY_SECTION, label = "Priority groups" },
 }
 
+local LIST_GROUPS = {
+	{ label = "General", keys = { "frame", CUSTOM_TEXT_SECTION, "portrait", "header", "group" } },
+	{ label = "Bars", keys = { "healthbar", ns.PREDICTION_SECTION, "powerbar", ns.POWER_SLOT, ns.CLASS_SLOT, "castbar", "swingtimer" } },
+	{ label = "Auras & highlights", keys = { ns.AURA_SECTION, ns.DISPEL_SECTION, "threat", ns.PRIORITY_SECTION } },
+	{ label = "Status icons", collapsed = true },
+}
+
 if C_SwingTimer then
 	for index, info in ipairs(ELEMENTS) do
 		if info.key == ns.POWER_SLOT then
@@ -166,6 +177,10 @@ local header
 local previewButton
 local defaultsButton
 local selectedElement
+local selectedKey
+local searchText
+local listHeaders = {}
+local collapsedGroups = {}
 local currentPage
 local marksPending
 local pages = {}
@@ -2437,7 +2452,7 @@ local function CreatePage(parent, unit)
 	return container
 end
 
-local function ShowPage(unit, section, Build, info)
+local function GetPage(unit, section, Build, info)
 	local pageKey = unit .. "/" .. section
 	local page = pages[pageKey]
 
@@ -2453,6 +2468,11 @@ local function ShowPage(unit, section, Build, info)
 		Build(page.content, unit, info)
 		page.content:SetHeight(page.content.contentHeight)
 	end
+
+	return page
+end
+
+local function ShowPage(page)
 
 	for _, other in next, pages do
 		other:SetShown(other == page)
@@ -2471,33 +2491,40 @@ local PAGE_BUILDERS = {
 	[AURA_SECTION] = BuildAurasPage,
 }
 
-local function SelectSection(index)
-	local unit = UNITS[unitIndex]
-	local element = buttons[index].element
+local function EntryKey(entry)
+	return entry.element and entry.element.key or "frame"
+end
 
-	selectedElement = element
+local function EntryPage(unit, entry)
+	local element = entry.element
 
-	for position, button in ipairs(buttons) do
-		button:SetSelected(position == index)
+	if not element then
+		return GetPage(unit, "frame", unit == ALL_KEY and BuildGeneralPage or BuildFramePage)
+	end
+
+	return GetPage(unit, element.key, PAGE_BUILDERS[element.key] or BuildElementPage, element)
+end
+
+local function SelectEntry(entry)
+	selectedElement = entry.element
+	selectedKey = EntryKey(entry)
+
+	for _, button in ipairs(buttons) do
+		button:SetSelected(button:IsShown() and EntryKey(button.entry) == selectedKey)
 	end
 
 	RefreshPreviewButton()
 
-	header.Title:SetText(buttons[index].Label:GetText())
-
-	if not element then
-		ShowPage(unit.key, "frame", unit.key == ALL_KEY and BuildGeneralPage or BuildFramePage)
-	else
-		ShowPage(unit.key, element.key, PAGE_BUILDERS[element.key] or BuildElementPage, element)
-	end
+	header.Title:SetText(entry.label)
+	ShowPage(EntryPage(UNITS[unitIndex].key, entry))
 end
 
 local function GetListButton(index)
 	local button = buttons[index]
 
 	if not button then
-		button = ns:CreateCategoryButton(list, "", function()
-			SelectSection(index)
+		button = ns:CreateCategoryButton(list, "", function(self)
+			SelectEntry(self.entry)
 		end)
 		buttons[index] = button
 	end
@@ -2577,24 +2604,14 @@ local function HasSharedPage(key)
 end
 
 function OpenShared()
-	local element = selectedElement
-
 	unitTabs:SelectTab(1)
-
-	for index, button in ipairs(buttons) do
-		if button:IsShown() and button.element == element then
-			SelectSection(index)
-			return
-		end
-	end
 end
 
-local function BuildList()
-	local unit = UNITS[unitIndex]
-	local entries = {}
+local function UnitEntries(unit)
+	local entries
 
-	if unit.key == ALL_KEY then
-		entries[1] = { label = "General" }
+	if unit == ALL_KEY then
+		entries = { { label = "General" } }
 
 		for _, info in ipairs(ELEMENTS) do
 			if HasSharedPage(info.key) then
@@ -2602,44 +2619,162 @@ local function BuildList()
 			end
 		end
 	else
-		entries[1] = { label = "Frame" }
+		entries = { { label = "Frame" } }
 
 		for _, info in ipairs(ELEMENTS) do
-			if ns:HasElement(unit.key, info.key) then
+			if ns:HasElement(unit, info.key) then
 				entries[#entries + 1] = { label = info.label, element = info }
 			end
 		end
 	end
 
-	local previous, button
+	return entries
+end
 
-	for index, entry in ipairs(entries) do
-		button = GetListButton(index)
-		button.entry = entry
-		button.Label:SetText(entry.label)
-		button.element = entry.element
-		button:ClearAllPoints()
+local function GroupEntries(entries)
+	local byKey, placed, grouped = {}, {}, {}
 
-		if previous then
-			ns:SetPoint(button, "TOPLEFT", previous, "BOTTOMLEFT", 0, -LIST_SPACING)
-		else
-			ns:SetPoint(button, "TOPLEFT", list, "TOPLEFT", 0, 0)
-		end
-
-		button:Show()
-		previous = button
+	for _, entry in ipairs(entries) do
+		byKey[EntryKey(entry)] = entry
 	end
 
-	for index = #entries + 1, #buttons do
+	for index, group in ipairs(LIST_GROUPS) do
+		grouped[index] = {}
+
+		for _, key in ipairs(group.keys or EMPTY) do
+			if byKey[key] then
+				grouped[index][#grouped[index] + 1] = byKey[key]
+				placed[key] = true
+			end
+		end
+	end
+
+	for _, entry in ipairs(entries) do
+		if not placed[EntryKey(entry)] then
+			table.insert(grouped[#LIST_GROUPS], entry)
+		end
+	end
+
+	return grouped
+end
+
+local function TextMatches(region)
+	local text = region and region.GetText and region:GetText()
+
+	return text ~= nil and text:lower():find(searchText, 1, true) ~= nil
+end
+
+local function FrameMatches(frame)
+	for _, child in ipairs({ frame:GetChildren() }) do
+		if TextMatches(child.Label) or TextMatches(child.Title) or FrameMatches(child) then
+			return true
+		end
+	end
+
+	return false
+end
+
+local function EntryMatches(unit, entry)
+	return not searchText or entry.label:lower():find(searchText, 1, true) ~= nil
+		or FrameMatches(EntryPage(unit, entry).content)
+end
+
+local function IsGroupCollapsed(group)
+	if searchText then
+		return false
+	end
+
+	if collapsedGroups[group.label] == nil then
+		return group.collapsed or false
+	end
+
+	return collapsedGroups[group.label]
+end
+
+local BuildList
+
+local function GetListHeader(index)
+	local listHeader = listHeaders[index]
+
+	if not listHeader then
+		listHeader = ns:CreateCategoryHeader(list, "", function(self)
+			collapsedGroups[self.group.label] = not IsGroupCollapsed(self.group)
+			BuildList(true)
+		end)
+		listHeaders[index] = listHeader
+	end
+
+	return listHeader
+end
+
+function BuildList(layoutOnly)
+	local unit = UNITS[unitIndex].key
+	local groups = GroupEntries(UnitEntries(unit))
+	local y, buttonCount, target = 0, 0
+	local matched, listHeader, button, collapsed
+
+	for index, group in ipairs(LIST_GROUPS) do
+		matched = {}
+
+		for _, entry in ipairs(groups[index]) do
+			if EntryMatches(unit, entry) then
+				matched[#matched + 1] = entry
+
+				if not layoutOnly and EntryKey(entry) == selectedKey then
+					target = entry
+
+					if IsGroupCollapsed(group) then
+						collapsedGroups[group.label] = false
+					end
+				end
+			end
+		end
+
+		listHeader = GetListHeader(index)
+		listHeader:SetShown(#matched > 0)
+
+		if #matched > 0 then
+			collapsed = IsGroupCollapsed(group)
+			listHeader.group = group
+			listHeader.Label:SetText(collapsed and group.label .. "  (" .. #matched .. ")" or group.label)
+			listHeader:ClearAllPoints()
+			ns:SetPoint(listHeader, "TOPLEFT", list, "TOPLEFT", 0, y)
+			y = y - LIST_HEADER_HEIGHT
+
+			if not collapsed then
+				for _, entry in ipairs(matched) do
+					buttonCount = buttonCount + 1
+					button = GetListButton(buttonCount)
+					button.entry = entry
+					button.element = entry.element
+					button.Label:SetText(entry.label)
+					button:ClearAllPoints()
+					ns:SetPoint(button, "TOPLEFT", list, "TOPLEFT", 0, y)
+					button:Show()
+					y = y - button:GetHeight() - LIST_SPACING
+				end
+			end
+
+			y = y - LIST_GROUP_GAP
+		end
+	end
+
+	for index = buttonCount + 1, #buttons do
 		buttons[index]:Hide()
 	end
 
-	local height = #entries * button:GetHeight() + (#entries - 1) * LIST_SPACING
-
-	ns:SetHeight(list, math.max(height, LIST_HEIGHT))
+	ns:SetHeight(list, math.max(-y, LIST_HEIGHT))
 	UpdateScrollBar(listScroll, listScrollBar, list)
 
-	SelectSection(1)
+	if layoutOnly then
+		for _, shown in ipairs(buttons) do
+			shown:SetSelected(shown:IsShown() and EntryKey(shown.entry) == selectedKey)
+		end
+	elseif target then
+		SelectEntry(target)
+	elseif buttonCount > 0 then
+		SelectEntry(buttons[1].entry)
+	end
 end
 
 local function ApplyChanges(needsReload)
@@ -2874,6 +3009,16 @@ local function BuildWindow()
 	defaultsButton = ns:CreateIconButton(header, ns.ICON_UNDO, function()
 		StaticPopup_Show(DEFAULTS_POPUP)
 	end, "Reset to defaults", OWN_COLOR[1], OWN_COLOR[2], OWN_COLOR[3])
+
+	local search = CreateFrame("EditBox", nil, frame, "SearchBoxTemplate")
+	ns:SetSize(search, SEARCH_WIDTH, SEARCH_HEIGHT)
+	ns:SetPoint(search, "BOTTOMRIGHT", inner, "TOPRIGHT", -14, 6)
+	search:HookScript("OnTextChanged", function(self)
+		local text = strtrim(self:GetText()):lower()
+
+		searchText = text ~= "" and text or nil
+		BuildList()
+	end)
 
 	table.insert(UISpecialFrames, WINDOW_NAME)
 
