@@ -8,19 +8,19 @@ local LIST_HEIGHT = 658
 local LIST_SPACING = 2
 local LIST_HEADER_HEIGHT = 30
 local LIST_GROUP_GAP = 8
-local SEARCH_WIDTH = 150
-local SEARCH_HEIGHT = 20
 
 local PAGE_GAP = 6
 local PAGE_WIDTH = 640
 
-local ROW_HEIGHT = 38
+local ROW_HEIGHT = 34
 local ANCHOR_ROW_HEIGHT = 76
-local ROW_SPACING = 4
+local ANCHOR_LABEL_Y = 8
+local ROW_SPACING = 0
 local SECTION_GAP = 10
 local PAGE_BOTTOM = 6
 local BANNER_HEIGHT = 44
 local BANNER_TEXT_X = 26
+local BANNER_DISABLED_ALPHA = 0.4
 local MARK_GAP = 4
 local ROW_BUTTON_INSET = 14
 
@@ -28,7 +28,7 @@ local SHARED_COLOR = { 0.4, 0.6, 1 }
 local OWN_COLOR = { 1, 0.82, 0 }
 local LABEL_INSET = 12
 local ROW_LABEL_INSET = 22
-local CONTROL_COLUMN = 250
+local CONTROL_COLUMN = 280
 local DROPDOWN_OFFSET = 32
 
 local BUTTON_HEIGHT = 22
@@ -40,7 +40,7 @@ local OFFSET_MIN, OFFSET_MAX = -200, 200
 local POSITION_MIN, POSITION_MAX = -1000, 1000
 local SIZE_MIN, SIZE_MAX = 0, 64
 
-local SLIDER_WIDTH = 250
+local SLIDER_WIDTH = 230
 local SLIDER_INPUT_OFFSET = 25
 local TAG_INPUT_OFFSET = 8
 local TAG_BUTTON_OFFSET = 8
@@ -117,8 +117,7 @@ local ELEMENTS = {
 local LIST_GROUPS = {
 	{ label = "General", keys = { "frame", CUSTOM_TEXT_SECTION, "portrait", "header", "group" } },
 	{ label = "Bars", keys = { "healthbar", ns.PREDICTION_SECTION, "powerbar", ns.POWER_SLOT, ns.CLASS_SLOT, "castbar", "swingtimer" } },
-	{ label = "Auras & highlights", keys = { ns.AURA_SECTION, ns.DISPEL_SECTION, "threat", ns.PRIORITY_SECTION } },
-	{ label = "Status icons", collapsed = true },
+	{ label = "Indicators", keys = { ns.AURA_SECTION, ns.DISPEL_SECTION, "threat", ns.PRIORITY_SECTION } },
 }
 
 if C_SwingTimer then
@@ -170,7 +169,6 @@ local previewButton
 local defaultsButton
 local selectedElement
 local selectedKey
-local searchText
 local listHeaders = {}
 local collapsedGroups = {}
 local currentPage
@@ -419,11 +417,11 @@ local function ShowMarks()
 	end
 
 	if page.banner then
-		page.banner.Dot:SetShown(differs)
+		page.banner.Dot:SetColorTexture(unpack(differs and OWN_COLOR or SHARED_COLOR))
 		page.banner.Chip:SetShown(differs)
-		page.banner.ShareButton:SetShown(differs)
+		page.banner.ShareButton:SetEnabled(differs)
+		page.banner.ShareButton.Icon:SetAlpha(differs and 1 or BANNER_DISABLED_ALPHA)
 		page.banner.Text:SetText(differs and "Some settings differ from" or "Uses Shared settings.")
-		page.banner.Text:SetPoint("LEFT", page.banner, "LEFT", differs and BANNER_TEXT_X or BANNER_TEXT_X - 14, 0)
 	end
 
 	RefreshListLabels()
@@ -668,11 +666,15 @@ end
 
 local function AddSliderRow(body, previous, label, minValue, maxValue, GetValue, SetValue)
 	return AddControlRow(body, previous, label, 0, function(row)
-		return ns:CreateSlider(row, minValue, maxValue, 1, GetValue, function(value)
+		local slider = ns:CreateSlider(row, minValue, maxValue, 1, GetValue, function(value)
 			if not refreshing then
 				SetValue(value)
 			end
 		end)
+
+		slider:SetWidth(SLIDER_WIDTH)
+
+		return slider
 	end, function(slider)
 		slider:SetValue(GetValue())
 	end)
@@ -786,6 +788,9 @@ local function AddAnchorRow(body, previous, label, minValue, maxValue, GetValue,
 	local picker = ns:CreateAnchorPicker(row, GetValue, SetValue, minValue, maxValue, points)
 
 	picker:SetPoint("LEFT", row, "LEFT", CONTROL_COLUMN, 0)
+	row.Label:ClearAllPoints()
+	row.Label:SetPoint("TOPLEFT", row, "TOPLEFT", ROW_LABEL_INSET, -ANCHOR_LABEL_Y)
+	row.Label:SetPoint("RIGHT", row, "LEFT", CONTROL_COLUMN - 8, 0)
 
 	body.refreshers[#body.refreshers + 1] = function()
 		picker:Refresh()
@@ -917,26 +922,6 @@ local function BuildFramePage(body, unit)
 		ns:SetUnitOffset(unit, axis, value)
 	end)
 
-	AddSection(body, "Power bar")
-
-	row = AddToggleRow(body, nil, "Show the power bar", function()
-		return ns:IsUnitPowerShown(unit)
-	end, function(value)
-		ns:SetUnitPowerEnabled(unit, value)
-	end)
-
-	row = AddToggleRow(body, row, "Only on healers", function()
-		return ns:IsHealerPowerOnly(unit)
-	end, function(value)
-		ns:SetHealerPowerOnly(unit, value)
-	end)
-
-	AddToggleRow(body, row, "Hide on friendly NPCs", function()
-		return ns:IsHidingFriendlyNPCPower(unit)
-	end, function(value)
-		ns:SetHideFriendlyNPCPower(unit, value)
-	end)
-
 	ReflowBody(body)
 end
 
@@ -971,8 +956,25 @@ local function AnchorOptions(element)
 	return options
 end
 
-local function AddSideRows(body, row, storageUnit, key, title, sides, matchLabel, IsShown)
+local function AddSideRows(body, row, storageUnit, key, sides, matchLabel, IsShown)
 	local from = #body.controls + 1
+
+	row = AddShownRow(body, row, matchLabel, storageUnit, key .. "Match", function()
+		ns:DeferMethod(ns, "UpdatePixelGeometry")
+		ReflowBody(body)
+	end)
+
+	TagRows(body, from, IsShown)
+
+	from = #body.controls + 1
+
+	row = AddSizeRow(body, row, "Size", ICON_SIZE_MIN, SIZE_MAX, storageUnit, key)
+
+	TagRows(body, from, function()
+		return IsShown() and not ns:IsElementShown(storageUnit, key .. "Match")
+	end)
+
+	from = #body.controls + 1
 
 	row = AddAnchorRow(body, row, "Anchor", OFFSET_MIN, OFFSET_MAX, function()
 		local x, y = ns:GetElementOffset(storageUnit, key)
@@ -988,26 +990,13 @@ local function AddSideRows(body, row, storageUnit, key, title, sides, matchLabel
 
 	local gapFrom = #body.controls + 1
 
-	row = AddSizeRow(body, row, title .. " gap", SPACING_MIN, SPACING_MAX, storageUnit, key .. "Gap")
+	row = AddSizeRow(body, row, "Gap", SPACING_MIN, SPACING_MAX, storageUnit, key .. "Gap")
 
 	TagShownRows(body, gapFrom, function()
 		return ns:GetElementAnchor(storageUnit, key) ~= "CENTER"
 	end)
 
-	row = AddShownRow(body, row, matchLabel, storageUnit, key .. "Match", function()
-		ns:DeferMethod(ns, "UpdatePixelGeometry")
-		ReflowBody(body)
-	end)
-
 	TagRows(body, from, IsShown)
-
-	from = #body.controls + 1
-
-	row = AddSizeRow(body, row, title .. " size", ICON_SIZE_MIN, SIZE_MAX, storageUnit, key)
-
-	TagRows(body, from, function()
-		return IsShown() and not ns:IsElementShown(storageUnit, key .. "Match")
-	end)
 
 	return row
 end
@@ -1022,8 +1011,30 @@ local function AddCastbarIconRows(body, row, storageUnit, key, noun, sides)
 		ReflowBody(body)
 	end)
 
-	return AddSideRows(body, row, storageUnit, key, noun:gsub("^%l", string.upper), sides, "Match " .. noun .. " to cast bar height", IsShown)
+	return AddSideRows(body, row, storageUnit, key, sides, "Match " .. noun .. " to cast bar height", IsShown)
 end
+
+local SHOW_ROWS = {
+	powerbar = function(body, row, unit)
+		row = AddToggleRow(body, row, "Show", function()
+			return ns:IsUnitPowerShown(unit)
+		end, function(value)
+			ns:SetUnitPowerEnabled(unit, value)
+		end)
+
+		row = AddToggleRow(body, row, "Only on healers", function()
+			return ns:IsHealerPowerOnly(unit)
+		end, function(value)
+			ns:SetHealerPowerOnly(unit, value)
+		end)
+
+		return AddToggleRow(body, row, "Hide on friendly NPCs", function()
+			return ns:IsHidingFriendlyNPCPower(unit)
+		end, function(value)
+			ns:SetHideFriendlyNPCPower(unit, value)
+		end)
+	end,
+}
 
 local MAIN_ROWS = {
 	castbar = function(body, row, unit, key, shared)
@@ -1113,7 +1124,7 @@ local DETAIL_ROWS = {
 			return IsShown() and ns:GetPortraitStyle(unit) == "portrait"
 		end)
 
-		return AddSideRows(body, row, unit, key, "Portrait", ICON_SIDES, "Match portrait to frame height", IsShown)
+		return AddSideRows(body, row, unit, key, ICON_SIDES, "Match portrait to frame height", IsShown)
 	end,
 	castbar = function(body, row, unit, key, shared)
 		if not shared then
@@ -1273,6 +1284,8 @@ local function BuildElementPage(body, unit, info)
 			row = AddShownRow(body, nil, "Show", unit, key, function()
 				ReflowBody(body)
 			end)
+		elseif SHOW_ROWS[key] then
+			row = SHOW_ROWS[key](body, nil, unit)
 		end
 
 		if info.tag then
@@ -2452,6 +2465,7 @@ local function CreateBanner(container)
 	banner:SetBorderColor(SHARED_COLOR[1], SHARED_COLOR[2], SHARED_COLOR[3], 0.8)
 
 	banner.Text = banner:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	banner.Text:SetPoint("LEFT", banner, "LEFT", BANNER_TEXT_X, 0)
 
 	banner.Dot = ns:CreateDot(banner, unpack(OWN_COLOR))
 	banner.Dot:SetPoint("RIGHT", banner.Text, "LEFT", -6, 0)
@@ -2525,21 +2539,36 @@ local function GetPage(unit, section, Build, info)
 		page.content.section = section
 		Build(page.content, unit, info)
 		page.content:SetHeight(page.content.contentHeight)
+
+		if page.banner then
+			local shared = false
+
+			for _, field in ipairs(page.content.fields) do
+				shared = shared or ns:IsSharedGroup(field[1])
+			end
+
+			for _, card in ipairs(page.content.cards) do
+				shared = shared or (card.whole ~= nil and card.whole.Share ~= nil)
+			end
+
+			page.banner:SetShown(shared)
+			page.scroll:SetPoint("TOPLEFT", page, "TOPLEFT", 0, shared and -(BANNER_HEIGHT + PAGE_GAP) or 0)
+		end
 	end
 
 	return page
 end
 
 local function ShowPage(page)
+	currentPage = page
+	RefreshPage(page)
+	ShowMarks()
 
 	for _, other in next, pages do
 		other:SetShown(other == page)
 	end
 
-	currentPage = page
-	RefreshPage(page)
 	UpdateScrollBar(page.scroll, page.scrollBar, page.content)
-	QueueMarks()
 end
 
 local PAGE_BUILDERS = {
@@ -2716,32 +2745,7 @@ local function GroupEntries(entries)
 	return grouped
 end
 
-local function TextMatches(region)
-	local text = region and region.GetText and region:GetText()
-
-	return text ~= nil and text:lower():find(searchText, 1, true) ~= nil
-end
-
-local function FrameMatches(frame)
-	for _, child in ipairs({ frame:GetChildren() }) do
-		if TextMatches(child.Label) or TextMatches(child.Title) or FrameMatches(child) then
-			return true
-		end
-	end
-
-	return false
-end
-
-local function EntryMatches(unit, entry)
-	return not searchText or entry.label:lower():find(searchText, 1, true) ~= nil
-		or FrameMatches(EntryPage(unit, entry).content)
-end
-
 local function IsGroupCollapsed(group)
-	if searchText then
-		return false
-	end
-
 	if collapsedGroups[group.label] == nil then
 		return group.collapsed or false
 	end
@@ -2772,18 +2776,14 @@ function BuildList(layoutOnly)
 	local matched, listHeader, button, collapsed
 
 	for index, group in ipairs(LIST_GROUPS) do
-		matched = {}
+		matched = groups[index]
 
-		for _, entry in ipairs(groups[index]) do
-			if EntryMatches(unit, entry) then
-				matched[#matched + 1] = entry
+		for _, entry in ipairs(matched) do
+			if not layoutOnly and EntryKey(entry) == selectedKey then
+				target = entry
 
-				if not layoutOnly and EntryKey(entry) == selectedKey then
-					target = entry
-
-					if IsGroupCollapsed(group) then
-						collapsedGroups[group.label] = false
-					end
+				if IsGroupCollapsed(group) then
+					collapsedGroups[group.label] = false
 				end
 			end
 		end
@@ -3037,7 +3037,7 @@ local function BuildWindow()
 		unitIndex = index
 		BuildList()
 	end)
-	unitTabs:SetPoint("TOPLEFT", frame, "TOPLEFT", 32, -27)
+	unitTabs:SetPoint("BOTTOMLEFT", inner, "TOPLEFT", 16, -3)
 
 	listScroll = CreateFrame("ScrollFrame", nil, frame)
 	ns:SetSize(listScroll, LIST_WIDTH, LIST_HEIGHT)
@@ -3045,8 +3045,8 @@ local function BuildWindow()
 	listScroll:EnableMouseWheel(true)
 
 	listScrollBar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
-	listScrollBar:SetPoint("TOPLEFT", listScroll, "TOPRIGHT", -14, 0)
-	listScrollBar:SetPoint("BOTTOMLEFT", listScroll, "BOTTOMRIGHT", -14, 0)
+	listScrollBar:SetPoint("TOPLEFT", listScroll, "TOPRIGHT", 2, 0)
+	listScrollBar:SetPoint("BOTTOMLEFT", listScroll, "BOTTOMRIGHT", 2, 0)
 
 	list = CreateFrame("Frame", nil, listScroll)
 	ns:SetSize(list, LIST_WIDTH, LIST_HEIGHT)
@@ -3067,16 +3067,6 @@ local function BuildWindow()
 	defaultsButton = ns:CreateIconButton(header, ns.ICON_UNDO, function()
 		StaticPopup_Show(DEFAULTS_POPUP)
 	end, "Reset to defaults", OWN_COLOR[1], OWN_COLOR[2], OWN_COLOR[3])
-
-	local search = CreateFrame("EditBox", nil, frame, "SearchBoxTemplate")
-	ns:SetSize(search, SEARCH_WIDTH, SEARCH_HEIGHT)
-	ns:SetPoint(search, "BOTTOMRIGHT", inner, "TOPRIGHT", -14, 6)
-	search:HookScript("OnTextChanged", function(self)
-		local text = strtrim(self:GetText()):lower()
-
-		searchText = text ~= "" and text or nil
-		BuildList()
-	end)
 
 	table.insert(UISpecialFrames, WINDOW_NAME)
 
