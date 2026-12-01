@@ -13,8 +13,7 @@ local PAGE_GAP = 6
 local PAGE_WIDTH = 640
 
 local ROW_HEIGHT = 34
-local ANCHOR_ROW_HEIGHT = 76
-local ANCHOR_LABEL_Y = 8
+local ANCHOR_ROW_HEIGHT = 68
 local ROW_SPACING = 0
 local SECTION_GAP = 10
 local PAGE_BOTTOM = 6
@@ -83,6 +82,8 @@ local DISPEL_ROWS = {
 	{ key = "dispelBorder", label = "Recolor border" },
 }
 
+local STATUS_SECTION = "status"
+
 local ELEMENTS = {
 	{ key = "healthbar", label = "Health bar", section = "Bar", noShow = true, noOffset = true },
 	{ key = "powerbar", label = "Power bar", section = "Bar", bar = true, noShow = true, noOffset = true },
@@ -97,27 +98,54 @@ local ELEMENTS = {
 	{ key = "combat", label = "Combat icon" },
 	{ key = "leader", label = "Leader icon" },
 	{ key = "assistant", label = "Assistant icon" },
-	{ key = "raidrole", label = "Main tank and assist" },
+	{ key = "raidrole", label = "Main tank and assist", tile = "Main tank" },
 	{ key = "grouprole", label = "Group role icon" },
 	{ key = "raidtarget", label = "Raid target marker" },
-	{ key = "readycheck", label = "Ready check icon" },
+	{ key = "readycheck", label = "Ready check icon", tile = "Ready check" },
 	{ key = "resurrect", label = "Resurrect icon" },
 	{ key = "summon", label = "Summon icon" },
 	{ key = "phase", label = "Phasing icon" },
 	{ key = "quest", label = "Quest icon" },
 	{ key = "pvp", label = "PvP icon" },
-	{ key = "pvpclass", label = "PvP classification" },
+	{ key = "pvpclass", label = "PvP classification", tile = "PvP rank" },
 	{ key = "group", label = "Raid group tab" },
 	{ key = "header", label = "Header bar", sizeLabel = "Height" },
 	{ key = "threat", label = "Threat glow", sizeLabel = "Glow size", noOffset = true },
 	{ key = ns.DISPEL_SECTION, label = "Dispel highlight", noShow = true, noOffset = true },
 	{ key = ns.PRIORITY_SECTION, label = "Priority groups" },
+	{ key = STATUS_SECTION, label = "Status icons" },
 }
+
+local STATUS_GRID = {
+	keys = {
+		"resting", "combat", "leader", "assistant", "raidrole", "grouprole", "readycheck",
+		"resurrect", "summon", "phase", "quest", "pvp", "pvpclass",
+	},
+	columns = 4,
+	tileHeight = 44,
+	gap = 8,
+	inset = 12,
+}
+
+ns.ELEMENT_CHILDREN[STATUS_SECTION] = STATUS_GRID.keys
+
+local SHARED_PAGES = {
+	[CUSTOM_TEXT_SECTION] = true,
+	[ns.PREDICTION_SECTION] = true,
+	[ns.PRIORITY_SECTION] = true,
+	[STATUS_SECTION] = true,
+	portrait = true,
+	threat = true,
+}
+
+local function HasSharedPage(key)
+	return SHARED_PAGES[key] or ns:HasElementColorMode(key) or ns:HasElementBackground(key) or ns:HasElementLayout(key)
+end
 
 local LIST_GROUPS = {
 	{ label = "General", keys = { "frame", CUSTOM_TEXT_SECTION, "portrait", "header", "group" } },
 	{ label = "Bars", keys = { "healthbar", ns.PREDICTION_SECTION, "powerbar", ns.POWER_SLOT, ns.CLASS_SLOT, "castbar", "swingtimer" } },
-	{ label = "Indicators", keys = { ns.AURA_SECTION, ns.DISPEL_SECTION, "threat", ns.PRIORITY_SECTION } },
+	{ label = "Indicators", keys = { ns.AURA_SECTION, ns.DISPEL_SECTION, "threat", ns.PRIORITY_SECTION, STATUS_SECTION, "raidtarget" } },
 }
 
 if C_SwingTimer then
@@ -788,9 +816,6 @@ local function AddAnchorRow(body, previous, label, minValue, maxValue, GetValue,
 	local picker = ns:CreateAnchorPicker(row, GetValue, SetValue, minValue, maxValue, points)
 
 	picker:SetPoint("LEFT", row, "LEFT", CONTROL_COLUMN, 0)
-	row.Label:ClearAllPoints()
-	row.Label:SetPoint("TOPLEFT", row, "TOPLEFT", ROW_LABEL_INSET, -ANCHOR_LABEL_Y)
-	row.Label:SetPoint("RIGHT", row, "LEFT", CONTROL_COLUMN - 8, 0)
 
 	body.refreshers[#body.refreshers + 1] = function()
 		picker:Refresh()
@@ -1590,6 +1615,8 @@ local function FitBody(body)
 
 	if body.container then
 		UpdateScrollBar(body.container.scroll, body.container.scrollBar, body)
+	elseif body.OnFit then
+		body.OnFit()
 	end
 end
 
@@ -2000,6 +2027,131 @@ local function BuildPriorityPage(body, unit)
 
 	body.strip:SetEntries(groups, body.selectedGroupKey)
 	Layout()
+end
+
+local function BuildStatusPage(body, unit)
+	local keys = {}
+	local tiles, settings = {}, {}
+	local grid = CreateBody(body)
+	local tileRow, tile, getValue, setValue
+
+	for _, key in ipairs(STATUS_GRID.keys) do
+		if unit == ALL_KEY or ns:HasElement(unit, key) then
+			keys[#keys + 1] = key
+		end
+	end
+
+	grid:SetPoint("TOPLEFT", body, "TOPLEFT", 0, 0)
+	grid:SetPoint("RIGHT", body, "RIGHT", 0, 0)
+
+	local function TileLabel(key)
+		for _, element in ipairs(ELEMENTS) do
+			if element.key == key then
+				return element.tile or element.label:gsub(" icon$", "")
+			end
+		end
+	end
+
+	local function Layout()
+		local selected = settings[body.selectedKey]
+
+		for _, other in pairs(settings) do
+			other:SetShown(other == selected)
+		end
+
+		for key, button in pairs(tiles) do
+			button:SetSelected(key == body.selectedKey)
+		end
+
+		body.contentHeight = grid.contentHeight
+
+		if selected then
+			body.contentHeight = body.contentHeight + selected.contentHeight
+		end
+
+		FitBody(body)
+	end
+
+	local function Select(key)
+		local info
+
+		body.selectedKey = key
+
+		if not settings[key] then
+			for _, element in ipairs(ELEMENTS) do
+				if element.key == key then
+					info = CopyTable(element)
+					info.section = (TileLabel(key))
+				end
+			end
+
+			settings[key] = CreateBody(body)
+			settings[key]:SetPoint("TOPLEFT", grid, "BOTTOMLEFT", 0, 0)
+			settings[key]:SetPoint("RIGHT", body, "RIGHT", 0, 0)
+			BuildElementPage(settings[key], unit, info)
+			settings[key].OnFit = Layout
+		end
+
+		RefreshRows(settings[key])
+		ReflowBody(settings[key])
+
+		if currentPage and currentPage.content == body then
+			ShowMarks()
+		end
+	end
+
+	AddSection(grid, "Shown icons", true)
+	tileRow = CreateRow(grid, nil, nil, math.ceil(#keys / STATUS_GRID.columns) * (STATUS_GRID.tileHeight + STATUS_GRID.gap))
+
+	for index, key in ipairs(keys) do
+		if unit ~= ALL_KEY then
+			getValue = function()
+				return ns:IsElementShown(unit, key)
+			end
+			setValue = function(value)
+				ns:SetElementShown(unit, key, value)
+
+				if settings[key] then
+					RefreshRows(settings[key])
+					ReflowBody(settings[key])
+				end
+			end
+		end
+
+		tile = ns:CreateIconTile(tileRow, (TileLabel(key)), function()
+			Select(key)
+		end, getValue, setValue)
+		tile:SetHeight(STATUS_GRID.tileHeight)
+		tile.column = (index - 1) % STATUS_GRID.columns
+		tile.row = math.floor((index - 1) / STATUS_GRID.columns)
+		ns:SetIndicatorIcon(tile.Icon, key)
+		tiles[key] = tile
+	end
+
+	tileRow:SetScript("OnSizeChanged", function(_, width)
+		local tileWidth = (width - 2 * STATUS_GRID.inset - (STATUS_GRID.columns - 1) * STATUS_GRID.gap) / STATUS_GRID.columns
+
+		for _, button in pairs(tiles) do
+			button:SetWidth(tileWidth)
+			button:SetPoint("TOPLEFT", tileRow, "TOPLEFT", STATUS_GRID.inset + button.column * (tileWidth + STATUS_GRID.gap),
+				-button.row * (STATUS_GRID.tileHeight + STATUS_GRID.gap))
+		end
+	end)
+
+	grid.OnFit = Layout
+
+	body.refreshers[#body.refreshers + 1] = function()
+		for _, button in pairs(tiles) do
+			button:Refresh()
+		end
+
+		if settings[body.selectedKey] then
+			RefreshRows(settings[body.selectedKey])
+		end
+	end
+
+	ReflowBody(grid)
+	Select(body.selectedKey or keys[1])
 end
 
 local AURA_SECTION = ns.AURA_SECTION
@@ -2540,19 +2692,9 @@ local function GetPage(unit, section, Build, info)
 		Build(page.content, unit, info)
 		page.content:SetHeight(page.content.contentHeight)
 
-		if page.banner then
-			local shared = false
-
-			for _, field in ipairs(page.content.fields) do
-				shared = shared or ns:IsSharedGroup(field[1])
-			end
-
-			for _, card in ipairs(page.content.cards) do
-				shared = shared or (card.whole ~= nil and card.whole.Share ~= nil)
-			end
-
-			page.banner:SetShown(shared)
-			page.scroll:SetPoint("TOPLEFT", page, "TOPLEFT", 0, shared and -(BANNER_HEIGHT + PAGE_GAP) or 0)
+		if page.banner and not HasSharedPage(section) then
+			page.banner:Hide()
+			page.scroll:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
 		end
 	end
 
@@ -2576,6 +2718,7 @@ local PAGE_BUILDERS = {
 	[PREDICTION_SECTION] = BuildPredictionPage,
 	[PRIORITY_SECTION] = BuildPriorityPage,
 	[AURA_SECTION] = BuildAurasPage,
+	[STATUS_SECTION] = BuildStatusPage,
 }
 
 local function EntryKey(entry)
@@ -2678,18 +2821,6 @@ function RefreshListLabels()
 	end
 end
 
-local SHARED_PAGES = {
-	[CUSTOM_TEXT_SECTION] = true,
-	[PREDICTION_SECTION] = true,
-	[PRIORITY_SECTION] = true,
-	portrait = true,
-	threat = true,
-}
-
-local function HasSharedPage(key)
-	return SHARED_PAGES[key] or ns:HasElementColorMode(key) or ns:HasElementBackground(key) or ns:HasElementLayout(key)
-end
-
 function OpenShared()
 	unitTabs:SelectTab(1)
 end
@@ -2701,7 +2832,7 @@ local function UnitEntries(unit)
 		entries = { { label = "General" } }
 
 		for _, info in ipairs(ELEMENTS) do
-			if HasSharedPage(info.key) then
+			if HasSharedPage(info.key) and not tContains(STATUS_GRID.keys, info.key) then
 				entries[#entries + 1] = { label = info.label, element = info }
 			end
 		end
@@ -2709,7 +2840,7 @@ local function UnitEntries(unit)
 		entries = { { label = "Frame" } }
 
 		for _, info in ipairs(ELEMENTS) do
-			if ns:HasElement(unit, info.key) then
+			if ns:HasElement(unit, info.key) and not tContains(STATUS_GRID.keys, info.key) then
 				entries[#entries + 1] = { label = info.label, element = info }
 			end
 		end

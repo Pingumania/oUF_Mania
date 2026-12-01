@@ -106,27 +106,14 @@ function ns:ShowIndicatorPreview(frame, info)
 
 	ns:SetOUFElement(frame, info.element, false)
 
-	local variants = info.PreviewVariants and info.PreviewVariants()
+	if not indicator.previewSlot then
+		local rotation = previewRotation[info.key] or 0
 
-	if variants and variants[1] then
-		if not indicator.previewSlot then
-			local rotation = previewRotation[info.key] or 0
-
-			indicator.previewSlot = rotation % #variants + 1
-			previewRotation[info.key] = rotation + 1
-		end
-
-		ns:SetIcon(indicator, variants[(indicator.previewSlot - 1) % #variants + 1])
-	elseif info.marker then
-		SetRaidTargetIconTexture(indicator, info.marker)
-	elseif info.key == "quest" then
-		ns:ApplyQuestIcon(indicator)
-	elseif info.atlas then
-		indicator:SetAtlas(info.atlas, false, nil, true)
-	elseif info.texture then
-		indicator:SetTexture(info.texture)
-		indicator:SetTexCoord(0, 1, 0, 1)
+		indicator.previewSlot = rotation + 1
+		previewRotation[info.key] = rotation + 1
 	end
+
+	ns:SetIndicatorIcon(indicator, info.key, indicator.previewSlot)
 
 	indicator:SetAlpha(1)
 	indicator:Show()

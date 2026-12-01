@@ -606,6 +606,33 @@ local RESTING_DURATION = 1.5
 local RESTING_ROWS = 7
 local RESTING_COLUMNS = 6
 local RESTING_FRAMES = 42
+local RESTING_ICON_FRAME = 33
+
+function ns:SetIndicatorIcon(texture, key, slot)
+	local info = INDICATOR_INFO[key]
+	local variants = info and info.PreviewVariants and info.PreviewVariants()
+	local left, top, _, bottom, right
+
+	if not info then
+		texture:SetAtlas(RESTING_ATLAS)
+		left, top, _, bottom, right = texture:GetTexCoord()
+		right, bottom = (right - left) / RESTING_COLUMNS, (bottom - top) / RESTING_ROWS
+		left = left + (RESTING_ICON_FRAME % RESTING_COLUMNS) * right
+		top = top + math.floor(RESTING_ICON_FRAME / RESTING_COLUMNS) * bottom
+		texture:SetTexCoord(left, left + right, top, top + bottom)
+	elseif variants and variants[1] then
+		ns:SetIcon(texture, variants[((slot or 1) - 1) % #variants + 1])
+	elseif info.marker then
+		SetRaidTargetIconTexture(texture, info.marker)
+	elseif key == "quest" then
+		ns:ApplyQuestIcon(texture)
+	elseif info.atlas then
+		texture:SetAtlas(info.atlas, false, nil, true)
+	elseif info.texture then
+		texture:SetTexture(info.texture)
+		texture:SetTexCoord(0, 1, 0, 1)
+	end
+end
 
 function ns:HasElementLayout(element)
 	return INDICATOR_INFO[element] ~= nil
