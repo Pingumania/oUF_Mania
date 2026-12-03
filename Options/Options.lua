@@ -67,7 +67,7 @@ local UNIT_LABELS = {
 	boss = "Boss",
 }
 
-local UNITS = { { key = ALL_KEY, label = "|cff99ccffShared|r" } }
+local UNITS = { { key = ALL_KEY, label = "Shared" } }
 
 for _, key in ipairs(ns.UNIT_KEYS) do
 	UNITS[#UNITS + 1] = { key = key, label = UNIT_LABELS[key] }
@@ -3212,6 +3212,18 @@ local function BuildWindow()
 		BuildList()
 	end)
 	unitTabs:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -28)
+
+	local sharedFont = CreateFont("oUF_ManiaSharedTabFont")
+	sharedFont:CopyFontObject(GameFontNormal)
+	sharedFont:SetTextColor(unpack(SHARED_COLOR))
+
+	local sharedTab = unitTabs.tabs[1]
+	sharedTab.unselectedFontObject = sharedFont
+
+	for _, texture in ipairs({ sharedTab.LeftActive, sharedTab.MiddleActive, sharedTab.RightActive }) do
+		texture:SetDesaturated(true)
+		texture:SetVertexColor(unpack(SHARED_COLOR))
+	end
 
 	listScroll = CreateFrame("ScrollFrame", nil, frame)
 	ns:SetSize(listScroll, LIST_WIDTH, LIST_HEIGHT)
