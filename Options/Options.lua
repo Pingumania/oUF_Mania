@@ -1670,10 +1670,10 @@ function ReflowBody(body)
 			end
 
 			card, height = entry.card, 0
-			top = y > 0 and y + SECTION_GAP or 0
+			top = y > 0 and y + SECTION_GAP or (body.container or body.pageTop) and card.outset or 0
 			card:ClearAllPoints()
-			ns:SetPoint(card, "TOPLEFT", body, "TOPLEFT", 0, -top)
-			ns:SetPoint(card, "TOPRIGHT", body, "TOPRIGHT", 0, -top)
+			ns:SetPoint(card, "TOPLEFT", body, "TOPLEFT", card.outset, -top)
+			ns:SetPoint(card, "TOPRIGHT", body, "TOPRIGHT", -card.outset, -top)
 		else
 			shown = not entry.IsShown or entry.IsShown()
 
@@ -2691,7 +2691,7 @@ end
 
 local function CreatePage(parent, unit)
 	local container = CreateFrame("Frame", nil, parent)
-	container:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -PAGE_GAP)
+	ns:SetPoint(container, "TOPLEFT", header, "BOTTOMLEFT", 0, -PAGE_GAP)
 	container:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
 	container:Hide()
 
@@ -2703,8 +2703,8 @@ local function CreatePage(parent, unit)
 	end
 
 	local scroll = CreateFrame("ScrollFrame", nil, container)
-	scroll:SetPoint("TOPLEFT", container, "TOPLEFT", 0, -top)
-	scroll:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -22, 0)
+	ns:SetPoint(scroll, "TOPLEFT", container, "TOPLEFT", 0, -top)
+	ns:SetPoint(scroll, "BOTTOMRIGHT", container, "BOTTOMRIGHT", -22, 0)
 	scroll:EnableMouseWheel(true)
 
 	local scrollBar = CreateFrame("EventFrame", nil, container, "MinimalScrollBar")
@@ -3257,9 +3257,9 @@ local function BuildWindow()
 	GateMouseWheel(listScroll)
 
 	content = CreateFrame("Frame", nil, frame)
-	content:SetPoint("TOPLEFT", listScroll, "TOPRIGHT", 16, 0)
-	content:SetPoint("BOTTOMLEFT", listScroll, "BOTTOMRIGHT", 16, 0)
-	content:SetPoint("RIGHT", frame, "RIGHT", -22, 0)
+	ns:SetPoint(content, "TOPLEFT", listScroll, "TOPRIGHT", 16, 0)
+	ns:SetPoint(content, "BOTTOMLEFT", listScroll, "BOTTOMRIGHT", 16, 0)
+	ns:SetPoint(content, "RIGHT", frame, "RIGHT", -22, 0)
 
 	header = ns:CreateSettingsHeader(content)
 
