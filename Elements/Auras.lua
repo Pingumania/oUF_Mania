@@ -8,7 +8,6 @@ local AURA_SECTION = "auras"
 local AURA_PREFIX = "aura"
 local MAIN_GROUP = "main"
 local OTHERS_GROUP = "others"
-local SWAP_KEY = "aurasSwap"
 local COUNT_KEY = "auraCount"
 local DURATION_KEY = "auraDuration"
 local DURATION_SCALE_KEY = "auraDurationScale"
@@ -27,7 +26,6 @@ ns.AURA_SECTION = AURA_SECTION
 ns.AURA_COUNT_KEY = COUNT_KEY
 ns.AURA_DURATION_KEY = DURATION_KEY
 ns.AURA_DURATION_SCALE_KEY = DURATION_SCALE_KEY
-ns.AURA_SWAP_KEY = SWAP_KEY
 
 ns.AURA_EDGES = {
 	{ value = "off", label = "Off" },
@@ -263,16 +261,6 @@ end
 
 function ns:HasOwnAuraGroups(unit)
 	return StoredGroups(unit) ~= nil
-end
-
-function ns:ResetAuraGroups(unit)
-	ns:StoreUnit(unit, "auras", nil)
-	ns:DeferMethod(ns, "UpdateAuras")
-end
-
-function ns:CopyAuraGroups(fromUnit, toUnit)
-	ns:StoreUnit(toUnit, "auras", CopyTable(Groups(fromUnit)))
-	ns:DeferMethod(ns, "UpdateAuras")
 end
 
 function ns:SetAuraValue(unit, key, field, value)
@@ -793,26 +781,6 @@ local function ConfigureButtons(container)
 	end
 end
 
-local function IsHostile(frame)
-	return not frame.auraFriendly
-end
-
-local function SwappedRoot(frame, groups)
-	if not (IsHostile(frame) and ns:IsElementShown(frame.unitKey, SWAP_KEY)) then
-		return
-	end
-
-	for _, root in ipairs(groups) do
-		if not root.attach and Value(root, "type") == "HELPFUL" and Value(root, "shown") then
-			for _, child in ipairs(groups) do
-				if child.attach == root.id and Value(child, "type") == "HARMFUL" and Value(child, "shown") then
-					return root, child
-				end
-			end
-		end
-	end
-end
-
 local function PlaceContainer(frame, container, group, parent)
 	local point = Value(group, "point")
 	local x, y = Value(group, "x"), Value(group, "y")
@@ -841,7 +809,6 @@ end
 
 local function PlaceAuras(frame, groups)
 	local containers = frame.auraContainers
-	local root, child = SwappedRoot(frame, groups)
 	local container, parent
 
 	for _, other in next, containers do
@@ -854,11 +821,7 @@ local function PlaceAuras(frame, groups)
 		if container and container:IsShown() then
 			parent = group.attach and containers[GroupKey(group.attach)]
 
-			if group == child then
-				PlaceContainer(frame, container, root, frame)
-			elseif group == root then
-				PlaceContainer(frame, container, child, containers[GroupKey(child.id)])
-			elseif frame.unitKey == "player" and Value(group, "detached") then
+			if frame.unitKey == "player" and Value(group, "detached") then
 				ns:SetPoint(container, FLIPPED[Value(group, "point")], UIParent, "CENTER", Value(group, "posX"), Value(group, "posY"))
 			else
 				PlaceContainer(frame, container, group, parent and parent:IsShown() and parent or frame)
@@ -874,10 +837,8 @@ local function UpdateUnitState(frame)
 	local hostileNPC = not not (exists and not friendly and not UnitIsPlayer(unit)
 		and not UnitIsOtherPlayersPet(unit))
 	local assist = not not (exists and UnitCanAssist("player", unit))
-	local changed = friendly ~= frame.auraFriendly or hostileNPC ~= frame.auraHostileNPC
-		or assist ~= frame.auraAssist
+	local changed = hostileNPC ~= frame.auraHostileNPC or assist ~= frame.auraAssist
 
-	frame.auraFriendly = friendly
 	frame.auraHostileNPC = hostileNPC
 	frame.auraAssist = assist
 

@@ -2467,20 +2467,6 @@ local function BuildAuraFields(fields, unit, key, Reflow, Rebuild)
 	TagRestrictedRows(fields, iconFrom)
 end
 
-local AURA_WHOLE = {
-	Own = function(unit)
-		return unit ~= ALL_KEY and ns:HasOwnAuraGroups(unit)
-	end,
-	Reset = function(unit)
-		ns:ResetAuraGroups(unit)
-		ResyncAuraPages()
-	end,
-	Copy = function(fromUnit, toUnit)
-		ns:CopyAuraGroups(fromUnit, toUnit)
-		ResyncAuraPages()
-	end,
-}
-
 local function BuildAurasPage(body, unit)
 	local storageUnit = unit
 	local Layout, ShowFields
@@ -2534,15 +2520,14 @@ local function BuildAurasPage(body, unit)
 		local noticeHeight = secret and (body.notice:GetStringHeight() + PAGE_GAP) or 0
 
 		body.notice:SetShown(secret)
-		body.links:ClearAllPoints()
-		body.links:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -noticeHeight)
-		body.links:SetPoint("RIGHT", body, "RIGHT", 0, 0)
+		body.strip:ClearAllPoints()
+		body.strip:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -noticeHeight)
 
 		body.footer:ClearAllPoints()
 		body.footer:SetPoint("TOPLEFT", body.fields or body.strip, "BOTTOMLEFT", 0, -PAGE_GAP)
 		body.footer:SetPoint("RIGHT", body, "RIGHT", 0, 0)
 
-		body.contentHeight = noticeHeight + body.links:GetHeight() + PAGE_GAP + body.strip:GetHeight()
+		body.contentHeight = noticeHeight + body.strip:GetHeight()
 			+ PAGE_GAP + fieldsHeight + body.footer:GetHeight()
 		FitBody(body)
 	end
@@ -2606,15 +2591,7 @@ local function BuildAurasPage(body, unit)
 	notice:SetText(AURA_LOCKED_NOTICE)
 	body.notice = notice
 
-	local links = CreateBody(body)
-	body.links = links
-
-	AddSection(links, "Auras", false, AURA_WHOLE)
-	AddShownRow(links, nil, "Debuffs first on hostile units", storageUnit, ns.AURA_SWAP_KEY)
-	ReflowBody(links)
-
 	body.strip = ns:CreateEditableTabStrip(body, PAGE_WIDTH, SelectGroup, CreateGroup, RenameGroup, DeleteGroup)
-	body.strip:SetPoint("TOPLEFT", links, "BOTTOMLEFT", 0, -PAGE_GAP)
 
 	local footer = CreateBody(body)
 	body.footer = footer
@@ -2643,11 +2620,10 @@ local function BuildAurasPage(body, unit)
 	end
 
 	body.refreshers[#body.refreshers + 1] = function()
-		for _, section in ipairs({ links, footer, body.fields }) do
+		for _, section in ipairs({ footer, body.fields }) do
 			RefreshRows(section)
 		end
 
-		LockRows(links)
 		LockRows(footer)
 		body.strip:SetEntries(Entries(), body.selectedGroupKey)
 		Layout()

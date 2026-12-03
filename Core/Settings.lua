@@ -26,7 +26,7 @@ ns.ELEMENT_CHILDREN = {
 		"castbarShieldMatch", "castbarLatency", "castbarWidth", "castbarWidthMatch", "castbarText",
 		"castbarTime", "castbarUninterruptible",
 	},
-	auras = { "aurasSwap", "auraCount", "auraDuration", "auraDurationScale" },
+	auras = { "auraCount", "auraDuration", "auraDurationScale" },
 	classresource = { "classresourceWidth" },
 	additionalpower = { "additionalpowerWidth" },
 	swingtimer = {
