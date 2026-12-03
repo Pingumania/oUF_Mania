@@ -3,7 +3,7 @@ local _, ns = ...
 local WINDOW_NAME = "oUF_ManiaOptionsFrame"
 
 local LIST_WIDTH = 199
-local LIST_HEIGHT = 658
+local LIST_HEIGHT = 690
 
 local LIST_SPACING = 2
 local LIST_HEADER_HEIGHT = 30
@@ -3201,9 +3201,6 @@ local function BuildWindow()
 
 	local titleClose = CreateFrame("Button", nil, frame, "UIPanelCloseButtonDefaultAnchors")
 
-	local inner = ns:CreateTabContainer(frame, 682)
-	inner:SetPoint("TOPLEFT", frame, "TOPLEFT", 17, -64)
-
 	local labels = {}
 
 	for index, info in ipairs(UNITS) do
@@ -3214,11 +3211,11 @@ local function BuildWindow()
 		unitIndex = index
 		BuildList()
 	end)
-	unitTabs:SetPoint("BOTTOMLEFT", inner, "TOPLEFT", 16, -3)
+	unitTabs:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -28)
 
 	listScroll = CreateFrame("ScrollFrame", nil, frame)
 	ns:SetSize(listScroll, LIST_WIDTH, LIST_HEIGHT)
-	ns:SetPoint(listScroll, "TOPLEFT", frame, "TOPLEFT", 18, -76)
+	ns:SetPoint(listScroll, "TOPLEFT", frame, "TOPLEFT", 10, -62)
 	listScroll:EnableMouseWheel(true)
 
 	listScrollBar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
@@ -3235,7 +3232,7 @@ local function BuildWindow()
 	content = CreateFrame("Frame", nil, frame)
 	ns:SetPoint(content, "TOPLEFT", listScroll, "TOPRIGHT", 16, 0)
 	ns:SetPoint(content, "BOTTOMLEFT", listScroll, "BOTTOMRIGHT", 16, 0)
-	ns:SetPoint(content, "RIGHT", frame, "RIGHT", -22, 0)
+	ns:SetPoint(content, "RIGHT", frame, "RIGHT", -10, 0)
 
 	header = ns:CreateSettingsHeader(content)
 
