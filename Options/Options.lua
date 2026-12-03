@@ -112,7 +112,6 @@ local ELEMENTS = {
 	{ key = "header", label = "Header bar", sizeLabel = "Height" },
 	{ key = "threat", label = "Threat glow", sizeLabel = "Glow size", noOffset = true },
 	{ key = ns.DISPEL_SECTION, label = "Dispel highlight", noShow = true, noOffset = true },
-	{ key = ns.PRIORITY_SECTION, label = "Priority groups" },
 	{ key = STATUS_SECTION, label = "Status icons" },
 }
 
@@ -132,7 +131,6 @@ ns.ELEMENT_CHILDREN[STATUS_SECTION] = STATUS_GRID.keys
 local SHARED_PAGES = {
 	[CUSTOM_TEXT_SECTION] = true,
 	[ns.PREDICTION_SECTION] = true,
-	[ns.PRIORITY_SECTION] = true,
 	[STATUS_SECTION] = true,
 	portrait = true,
 	threat = true,
@@ -145,7 +143,7 @@ end
 local LIST_GROUPS = {
 	{ label = "General", keys = { "frame", CUSTOM_TEXT_SECTION, "portrait", "header", "group" } },
 	{ label = "Bars", keys = { "healthbar", ns.PREDICTION_SECTION, "powerbar", ns.POWER_SLOT, ns.CLASS_SLOT, "castbar", "swingtimer" } },
-	{ label = "Indicators", keys = { ns.AURA_SECTION, ns.DISPEL_SECTION, "threat", ns.PRIORITY_SECTION, STATUS_SECTION, "raidtarget" } },
+	{ label = "Indicators", keys = { ns.AURA_SECTION, ns.DISPEL_SECTION, "threat", STATUS_SECTION, "raidtarget" } },
 }
 
 if C_SwingTimer then
@@ -1302,6 +1300,10 @@ local function BuildElementPage(body, unit, info)
 		return not IsDetached()
 	end
 
+	local function NotInSpot()
+		return not info.InSpot()
+	end
+
 	if not shared then
 		AddSection(body, info.section or "General")
 
@@ -1323,6 +1325,21 @@ local function BuildElementPage(body, unit, info)
 			Track(body, row, unit, "tags", key)
 		end
 
+		if info.InSpot then
+			local note = CreateRow(body, row, "")
+
+			note.Label:SetPoint("RIGHT", note, "RIGHT", -ROW_LABEL_INSET, 0)
+			note.Label:SetFontObject("GameFontHighlight")
+			note.Label:SetJustifyH("LEFT")
+			TagShownRows(body, #body.controls, info.InSpot)
+			body.refreshers[#body.refreshers + 1] = function()
+				note.Label:SetText(('In spot "%s" - position comes from the spot'):format(info.InSpot() or ""))
+			end
+			row = note
+		end
+
+		local spotFrom = #body.controls + 1
+
 		if ns:HasElementAttach(key) then
 			row = AddDropdownRow(body, row, "Attach to", ns:GetElementAttachments(), function()
 				return ns:GetElementAttach(unit, key)
@@ -1337,6 +1354,10 @@ local function BuildElementPage(body, unit, info)
 			local label = info.sizeLabel or (info.bar and "Height" or "Size")
 
 			row = AddSizeRow(body, row, label, ns.Defaults.elements[key].size.min or SIZE_MIN, SIZE_MAX, unit, key)
+		end
+
+		if info.InSpot then
+			TagShownRows(body, spotFrom, NotInSpot)
 		end
 
 		if ns:HasElementWidth(key) then
@@ -1362,6 +1383,8 @@ local function BuildElementPage(body, unit, info)
 		end
 
 		row = AddExtraRows(MAIN_ROWS, body, row, unit, key, shared)
+
+		local positionFrom = #body.controls + 1
 
 		AddSection(body, "Position", true)
 
@@ -1443,6 +1466,10 @@ local function BuildElementPage(body, unit, info)
 
 		if ns:HasElementPlacement(key) then
 			TagShownRows(body, offsetFrom, IsAttached)
+		end
+
+		if info.InSpot then
+			TagShownRows(body, positionFrom, NotInSpot)
 		end
 
 		if ns:HasElementPixelSnap(key) then
@@ -1813,10 +1840,15 @@ local function BuildCustomTextPage(body, unit)
 	ShowFields()
 end
 
-local PRIORITY_SECTION = ns.PRIORITY_SECTION
-local PRIORITY_DESCRIPTION = "Only one indicator in a group is shown at a time. The one highest in "
-	.. "the list wins, and the rest stay hidden while it is visible. Every unit has the same groups. "
-	.. "Which indicators are in them, and their order, follow Shared until you change them for a unit."
+local SPOTS_DESCRIPTION = "Icons in a spot share one position. Only the first active icon is shown."
+
+local SPOT_ROW = {
+	height = 42,
+	nameY = 4,
+	nameWidth = 150,
+	buttonGap = 8,
+	positionWidth = 80,
+}
 
 local function ElementLabel(key)
 	for _, info in ipairs(ELEMENTS) do
@@ -1828,7 +1860,7 @@ local function ElementLabel(key)
 	return key
 end
 
-local function PriorityGroupLabel(key)
+local function SpotLabel(key)
 	for _, entry in ipairs(ns:GetPriorityGroups()) do
 		if entry.key == key then
 			return entry.label
@@ -1836,239 +1868,82 @@ local function PriorityGroupLabel(key)
 	end
 end
 
-local function ResyncPriorityPages()
-	ResyncPages(PRIORITY_SECTION)
+local function SpotMembers(unit, key)
+	local members = {}
+
+	for _, element in ipairs(ns:GetPriorityMembers(unit, key)) do
+		if unit == ALL_KEY or ns:HasElement(unit, element) then
+			members[#members + 1] = element
+		end
+	end
+
+	return members
 end
 
-local PRIORITY_WHOLE = {
+local function ResyncStatusPages()
+	ResyncPages(STATUS_SECTION)
+end
+
+local SPOTS_WHOLE = {
 	Own = function(unit)
 		return ns:HasOwnPriorityMembers(unit)
 	end,
 	Share = function(unit)
 		ns:ClearPriorityMembers(unit)
-		ResyncPriorityPages()
+		ResyncStatusPages()
 	end,
 	Copy = function(fromUnit, toUnit)
 		ns:CopyPriorityMembers(fromUnit, toUnit)
-		ResyncPriorityPages()
+		ResyncStatusPages()
 	end,
 }
 
-local function BuildPriorityPage(body, unit)
-	local groups = ns:GetPriorityGroups()
-
-	body.selectedGroupKey = body.selectedGroupKey or (groups[1] and groups[1].key)
-
-	local function MemberEntries()
-		local entries = {}
-
-		if body.selectedGroupKey then
-			for _, element in ipairs(ns:GetPriorityMembers(unit, body.selectedGroupKey)) do
-				if unit == ALL_KEY or ns:HasElement(unit, element) then
-					entries[#entries + 1] = { key = element, label = ElementLabel(element) }
-				end
-			end
-		end
-
-		return entries
-	end
-
-	local function Candidates()
-		local options = {}
-
-		for _, element in ipairs(ns:GetPriorityCandidates(unit)) do
-			options[#options + 1] = { value = element, label = ElementLabel(element) }
-		end
-
-		return options
-	end
-
-	local function Layout()
-		local hasGroup = body.selectedGroupKey ~= nil
-		local candidates
-
-		if body.pendingElement and ns:GetPriorityGroupOf(unit, body.pendingElement) then
-			body.pendingElement = nil
-		end
-
-		if not body.pendingElement then
-			candidates = Candidates()
-			body.pendingElement = candidates[1] and candidates[1].value
-		end
-
-		body.members:SetShown(hasGroup)
-		body.list:SetShown(hasGroup)
-		body.list:SetEntries(MemberEntries())
-		body.listRow:SetHeight(math.max(body.list:GetHeight(), 1))
-		ReflowBody(body.members)
-
-		body.contentHeight = body.description:GetHeight() + PAGE_GAP + body.strip:GetHeight()
-
-		if hasGroup then
-			body.contentHeight = body.contentHeight + PAGE_GAP + body.members.contentHeight
-		end
-
-		FitBody(body)
-	end
-
-	local function SelectGroup(key)
-		body.selectedGroupKey = key
-		body.pendingElement = nil
-		body.strip:SetEntries(ns:GetPriorityGroups(), key)
-		Layout()
-	end
-
-	local function CreateGroup(label)
-		body.selectedGroupKey = ns:AddPriorityGroup(label)
-		body.pendingElement = nil
-		ResyncPriorityPages()
-	end
-
-	local function RenameGroup(key, label)
-		ns:RenamePriorityGroup(key, label)
-		ResyncPriorityPages()
-	end
-
-	local function DoDeleteGroup(key)
-		local entries = ns:GetPriorityGroups()
-
-		if body.selectedGroupKey == key then
-			for index, entry in ipairs(entries) do
-				if entry.key == key then
-					body.selectedGroupKey = (entries[index - 1] or entries[index + 1] or EMPTY).key
-					break
-				end
-			end
-		end
-
-		ns:RemovePriorityGroup(key)
-		ResyncPriorityPages()
-		ns:RefreshOptionsWindow()
-	end
-
-	local function DeleteGroup(key)
-		StaticPopup_Show(DELETE_POPUP, PriorityGroupLabel(key), nil, function()
-			DoDeleteGroup(key)
-		end)
-	end
-
-	body.description = ns:CreateDescription(body, PAGE_WIDTH - LABEL_INSET, PRIORITY_DESCRIPTION)
-	body.description:SetPoint("TOPLEFT", body, "TOPLEFT", LABEL_INSET, 0)
-
-	body.strip = ns:CreateEditableTabStrip(body, PAGE_WIDTH, SelectGroup, CreateGroup, RenameGroup, DeleteGroup)
-	body.strip:SetPoint("TOPLEFT", body.description, "BOTTOMLEFT", -LABEL_INSET, -PAGE_GAP)
-
-	local members = CreateBody(body)
-	members:SetPoint("TOPLEFT", body.strip, "BOTTOMLEFT", 0, -PAGE_GAP)
-	members:SetPoint("RIGHT", body, "RIGHT", 0, 0)
-	body.members = members
-
-	local addButton, addDropdown, addRow
-
-	AddSection(members, "Indicators", false, PRIORITY_WHOLE)
-
-	AddControlRow(members, nil, "Add indicator", DROPDOWN_OFFSET, function(controlRow)
-		local dropdown = ns:CreateDropdown(controlRow, Candidates, function()
-			return body.pendingElement
-		end, function(value)
-			body.pendingElement = value
-		end)
-
-		addDropdown = dropdown
-		addRow = controlRow
-
-		addButton = ns:CreateButton(controlRow, "Add", function()
-			if body.pendingElement and body.selectedGroupKey then
-				ns:AddPriorityMember(unit, body.selectedGroupKey, body.pendingElement)
-				body.pendingElement = nil
-				ResyncPriorityPages()
-				ns:RefreshOptionsWindow()
-			end
-		end)
-		addButton:SetSize(ADD_BUTTON_WIDTH, BUTTON_HEIGHT)
-
-		return dropdown
-	end, function(dropdown)
-		dropdown:GenerateMenu()
-	end)
-
-	addButton:SetPoint("RIGHT", addRow, "LEFT", TAG_BUTTON_RIGHT, 0)
-
-	addDropdown:ClearAllPoints()
-	addDropdown:SetPoint("RIGHT", addButton, "LEFT", -(TAG_BUTTON_OFFSET + 4 + addDropdown.IncrementButton:GetWidth()), 0)
-
-	body.listRow = CreateRow(members, nil, nil, 1)
-
-	body.list = ns:CreateOrderedList(body.listRow, TAG_BUTTON_RIGHT, function(key, delta)
-		ns:MovePriorityMember(unit, body.selectedGroupKey, key, delta)
-		ResyncPriorityPages()
-	end, function(key)
-		ns:RemovePriorityMember(unit, body.selectedGroupKey, key)
-		body.pendingElement = nil
-		ResyncPriorityPages()
-		ns:RefreshOptionsWindow()
-	end)
-	body.list:SetPoint("TOP", body.listRow, "TOP", 0, 0)
-
-	function body:Resync()
-		if not PriorityGroupLabel(body.selectedGroupKey) then
-			body.selectedGroupKey = (ns:GetPriorityGroups()[1] or EMPTY).key
-		end
-
-		body.strip:SetEntries(ns:GetPriorityGroups(), body.selectedGroupKey)
-		Layout()
-	end
-
-	body.refreshers[#body.refreshers + 1] = function()
-		addButton:SetEnabled(body.pendingElement ~= nil)
-
-		RefreshRows(members)
-	end
-
-	body.strip:SetEntries(groups, body.selectedGroupKey)
-	Layout()
-end
-
 local function BuildStatusPage(body, unit)
+	local shared = unit == ALL_KEY
 	local keys = {}
-	local tiles, settings = {}, {}
+	local tiles, settings, spotFrames = {}, {}, {}
 	local grid = CreateBody(body)
-	local tileRow, tile, getValue, setValue
+	local tileRow, spotsRow, newRow, tile, getValue, setValue
 
 	for _, key in ipairs(STATUS_GRID.keys) do
-		if unit == ALL_KEY or ns:HasElement(unit, key) then
+		if shared or ns:HasElement(unit, key) then
 			keys[#keys + 1] = key
 		end
 	end
 
+	grid.pageTop = true
 	grid:SetPoint("TOPLEFT", body, "TOPLEFT", 0, 0)
 	grid:SetPoint("RIGHT", body, "RIGHT", 0, 0)
 
 	local function TileLabel(key)
 		for _, element in ipairs(ELEMENTS) do
 			if element.key == key then
-				return element.tile or element.label:gsub(" icon$", "")
+				return element.tile or (element.label:gsub(" icon$", ""))
 			end
 		end
 	end
 
+	local function SpotOf(key)
+		local spot = ns:GetPriorityGroupOf(unit, key)
+
+		return spot, spot and tIndexOf(SpotMembers(unit, spot), key)
+	end
+
 	local function Layout()
 		local selected = settings[body.selectedKey]
+		local spot, index
 
 		for _, other in pairs(settings) do
 			other:SetShown(other == selected)
 		end
 
 		for key, button in pairs(tiles) do
+			spot, index = SpotOf(key)
 			button:SetSelected(key == body.selectedKey)
+			button:SetSubText(spot and ("%s #%d"):format(SpotLabel(spot), index) or nil)
 		end
 
-		body.contentHeight = grid.contentHeight
-
-		if selected then
-			body.contentHeight = body.contentHeight + selected.contentHeight
-		end
-
+		body.contentHeight = grid.contentHeight + (selected and selected.contentHeight + SECTION_GAP - PAGE_BOTTOM or 0)
 		FitBody(body)
 	end
 
@@ -2078,17 +1953,28 @@ local function BuildStatusPage(body, unit)
 		body.selectedKey = key
 
 		if not settings[key] then
-			for _, element in ipairs(ELEMENTS) do
-				if element.key == key then
-					info = CopyTable(element)
-					info.section = (TileLabel(key))
+			if tiles[key] then
+				for _, element in ipairs(ELEMENTS) do
+					if element.key == key then
+						info = CopyTable(element)
+						info.section = TileLabel(key)
+					end
 				end
+
+				info.InSpot = function()
+					local spot = SpotOf(key)
+					return spot and SpotLabel(spot)
+				end
+			else
+				info = { key = key, section = SpotLabel(key), noShow = true }
 			end
 
 			settings[key] = CreateBody(body)
-			settings[key]:SetPoint("TOPLEFT", grid, "BOTTOMLEFT", 0, 0)
+			settings[key]:SetPoint("TOPLEFT", grid, "BOTTOMLEFT", 0, PAGE_BOTTOM - SECTION_GAP)
 			settings[key]:SetPoint("RIGHT", body, "RIGHT", 0, 0)
+			settings[key].titleCard = #body.cards + 1
 			BuildElementPage(settings[key], unit, info)
+			settings[key].titleCard = body.cards[settings[key].titleCard]
 			settings[key].OnFit = Layout
 		end
 
@@ -2100,11 +1986,142 @@ local function BuildStatusPage(body, unit)
 		end
 	end
 
+	local function MemberMenu(slot, spot, element)
+		ns:ShowMenu(slot, {
+			{ text = "Move earlier", func = function()
+				ns:MovePriorityMember(unit, spot, element, -1)
+				ResyncStatusPages()
+			end },
+			{ text = "Move later", func = function()
+				ns:MovePriorityMember(unit, spot, element, 1)
+				ResyncStatusPages()
+			end },
+			{ text = "Remove", func = function()
+				ns:RemovePriorityMember(unit, spot, element)
+				ResyncStatusPages()
+			end },
+		})
+	end
+
+	local function AddMenu(button, spot)
+		local items = {}
+
+		for _, element in ipairs(ns:GetPriorityCandidates(unit)) do
+			items[#items + 1] = { text = ElementLabel(element), func = function()
+				ns:AddPriorityMember(unit, spot, element)
+				ResyncStatusPages()
+			end }
+		end
+
+		if items[1] then
+			ns:ShowMenu(button, items)
+		end
+	end
+
+	local function SpotFrame(index)
+		local frame = spotFrames[index]
+
+		if frame then
+			return frame
+		end
+
+		frame = CreateFrame("Frame", nil, spotsRow)
+		frame:SetHeight(SPOT_ROW.height)
+		frame:SetPoint("TOPLEFT", spotsRow, "TOPLEFT", 0, -(index - 1) * SPOT_ROW.height)
+		frame:SetPoint("RIGHT", spotsRow, "RIGHT", 0, 0)
+
+		if shared then
+			frame.Name = ns:CreateEditBox(frame, function()
+				return SpotLabel(frame.key) or ""
+			end, function(text)
+				if text ~= "" then
+					ns:RenamePriorityGroup(frame.key, text)
+				end
+
+				ResyncStatusPages()
+			end)
+			frame.Name:SetSize(SPOT_ROW.nameWidth, BUTTON_HEIGHT)
+		else
+			frame.Name = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		end
+
+		frame.Name:SetPoint("TOPLEFT", frame, "TOPLEFT", ROW_LABEL_INSET, -SPOT_ROW.nameY)
+
+		frame.Info = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+		frame.Info:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", ROW_LABEL_INSET, SPOT_ROW.nameY)
+
+		frame.Sequence = ns:CreateIconSequence(frame, function(slot, element)
+			MemberMenu(slot, frame.key, element)
+		end)
+		frame.Sequence:SetPoint("LEFT", frame, "LEFT", CONTROL_COLUMN, 0)
+
+		frame.Add = ns:CreatePlusButton(frame, function(button)
+			AddMenu(button, frame.key)
+		end)
+		frame.Add:SetPoint("LEFT", frame.Sequence, "RIGHT", SPOT_ROW.buttonGap, 0)
+
+		if shared then
+			frame.Remove = ns:CreateMinusButton(frame, function()
+				StaticPopup_Show(DELETE_POPUP, SpotLabel(frame.key), nil, function()
+					ns:RemovePriorityGroup(frame.key)
+					ResyncStatusPages()
+				end)
+			end)
+			frame.Remove:SetPoint("RIGHT", frame, "LEFT", TAG_BUTTON_RIGHT, 0)
+		else
+			frame.Position = ns:CreateButton(frame, "Position", function()
+				Select(frame.key)
+			end)
+			frame.Position:SetSize(SPOT_ROW.positionWidth, BUTTON_HEIGHT)
+			frame.Position:SetPoint("RIGHT", frame, "LEFT", TAG_BUTTON_RIGHT, 0)
+		end
+
+		spotFrames[index] = frame
+
+		return frame
+	end
+
+	local function LayoutSpots()
+		local spots = ns:GetPriorityGroups()
+		local frame, members, entries, x, y
+
+		for index, entry in ipairs(spots) do
+			frame = SpotFrame(index)
+			frame.key = entry.key
+			members = SpotMembers(unit, entry.key)
+			entries = {}
+
+			for _, element in ipairs(members) do
+				entries[#entries + 1] = { key = element, SetIcon = function(texture)
+					ns:SetIndicatorIcon(texture, element)
+				end }
+			end
+
+			if shared then
+				frame.Name:Refresh()
+				frame.Info:SetText(#members == 1 and "1 icon" or #members .. " icons")
+			else
+				x, y = ns:GetElementOffset(unit, entry.key)
+				frame.Name:SetText(entry.label)
+				frame.Info:SetText(("%s %d, %d - %dpx"):format(ns:GetElementAnchor(unit, entry.key), x, y, ns:GetElementSize(unit, entry.key)))
+			end
+
+			frame.Sequence:SetEntries(entries)
+			frame:Show()
+		end
+
+		for index = #spots + 1, #spotFrames do
+			spotFrames[index]:Hide()
+		end
+
+		spotsRow:SetHeight(math.max(1, #spots * SPOT_ROW.height))
+	end
+
 	AddSection(grid, "Shown icons", true)
 	tileRow = CreateRow(grid, nil, nil, math.ceil(#keys / STATUS_GRID.columns) * (STATUS_GRID.tileHeight + STATUS_GRID.gap))
 
 	for index, key in ipairs(keys) do
-		if unit ~= ALL_KEY then
+		if not shared then
 			getValue = function()
 				return ns:IsElementShown(unit, key)
 			end
@@ -2118,7 +2135,7 @@ local function BuildStatusPage(body, unit)
 			end
 		end
 
-		tile = ns:CreateIconTile(tileRow, (TileLabel(key)), function()
+		tile = ns:CreateIconTile(tileRow, TileLabel(key), function()
 			Select(key)
 		end, getValue, setValue)
 		tile:SetHeight(STATUS_GRID.tileHeight)
@@ -2138,18 +2155,55 @@ local function BuildStatusPage(body, unit)
 		end
 	end)
 
+	AddSection(grid, "Shared spots", false, SPOTS_WHOLE)
+	AddDescriptionRow(grid, nil, SPOTS_DESCRIPTION)
+	spotsRow = CreateRow(grid, nil, nil, 1)
+
+	if shared then
+		newRow = CreateRow(grid, nil, nil, ROW_HEIGHT)
+		ns:CreateButton(newRow, "New spot", function()
+			ns:AddPriorityGroup(("Spot %d"):format(#ns:GetPriorityGroups() + 1))
+			ResyncStatusPages()
+		end):SetPoint("LEFT", newRow, "LEFT", ROW_LABEL_INSET, 0)
+	end
+
 	grid.OnFit = Layout
+
+	function body:Resync()
+		if not tiles[body.selectedKey] and not SpotLabel(body.selectedKey) then
+			body.selectedKey = keys[1]
+		end
+
+		for key, other in pairs(settings) do
+			if SpotLabel(key) then
+				other.titleCard.Title:SetText(SpotLabel(key))
+			end
+		end
+
+		LayoutSpots()
+		ReflowBody(grid)
+		Select(body.selectedKey)
+	end
+
+	hooksecurefunc(ns, "StoreGeometry", function()
+		if body:IsVisible() then
+			LayoutSpots()
+		end
+	end)
 
 	body.refreshers[#body.refreshers + 1] = function()
 		for _, button in pairs(tiles) do
 			button:Refresh()
 		end
 
+		LayoutSpots()
+
 		if settings[body.selectedKey] then
 			RefreshRows(settings[body.selectedKey])
 		end
 	end
 
+	LayoutSpots()
 	ReflowBody(grid)
 	Select(body.selectedKey or keys[1])
 end
@@ -2716,7 +2770,6 @@ end
 local PAGE_BUILDERS = {
 	[CUSTOM_TEXT_SECTION] = BuildCustomTextPage,
 	[PREDICTION_SECTION] = BuildPredictionPage,
-	[PRIORITY_SECTION] = BuildPriorityPage,
 	[AURA_SECTION] = BuildAurasPage,
 	[STATUS_SECTION] = BuildStatusPage,
 }
@@ -2775,12 +2828,18 @@ local function PageKeys(element)
 		keys[#keys + 1] = child
 	end
 
+	if element.key == STATUS_SECTION then
+		for _, spot in ipairs(ns:GetPriorityGroups()) do
+			keys[#keys + 1] = spot.key
+		end
+	end
+
 	return keys
 end
 
 local function PageHasOwn(unit, element)
 	if element and ((element.key == AURA_SECTION and ns:HasOwnAuraGroups(unit))
-		or (element.key == PRIORITY_SECTION and ns:HasOwnPriorityMembers(unit))) then
+		or (element.key == STATUS_SECTION and ns:HasOwnPriorityMembers(unit))) then
 		return true
 	end
 
@@ -3018,7 +3077,7 @@ local function ResetAll()
 	ns.db.units = {}
 	ns:ResetPriorityGroups()
 
-	for _, section in ipairs({ CUSTOM_TEXT_SECTION, PRIORITY_SECTION, AURA_SECTION }) do
+	for _, section in ipairs({ CUSTOM_TEXT_SECTION, STATUS_SECTION, AURA_SECTION }) do
 		ResyncPages(section)
 	end
 
@@ -3041,10 +3100,21 @@ local SECTION_RESETS = {
 		ns.db.pvpIcon = nil
 	end,
 	castbar = ResetCastbarStyles,
-	[PRIORITY_SECTION] = function(unit, storageUnit)
+	[STATUS_SECTION] = function(unit, storageUnit)
+		local stored = ns.db.units[storageUnit]
+
 		ns:StoreUnit(storageUnit, "groups", nil)
 		ns:ResetPriorityMembers(storageUnit)
-		ResyncPage(unit, PRIORITY_SECTION)
+
+		for _, spot in ipairs(ns:GetPriorityGroups()) do
+			for _, group in ipairs(ns.ELEMENT_GROUPS) do
+				if stored and stored[group] then
+					stored[group][spot.key] = nil
+				end
+			end
+		end
+
+		ResyncPage(unit, STATUS_SECTION)
 	end,
 	[AURA_SECTION] = function(_, storageUnit)
 		ns:StoreUnit(storageUnit, "auras", nil)

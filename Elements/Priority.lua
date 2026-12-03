@@ -11,12 +11,31 @@ local function PriorityGroupKey(id)
 	return PRIORITY_PREFIX .. id
 end
 
+local SPOT_DEFAULTS = {
+	anchor = { default = "CENTER" },
+	offset = { 0, 0 },
+	size = { default = 22 },
+}
+
+setmetatable(ns.Defaults.elements, {
+	__index = function(_, key)
+		if type(key) == "string" and key:find("^" .. PRIORITY_PREFIX) then
+			return SPOT_DEFAULTS
+		end
+	end,
+})
+
 local PRIORITY_ELEMENTS = { "resting" }
 local PRIORITY_OUF_ELEMENTS = { resting = "RestingIndicator" }
 
 for _, info in ipairs(ns.INDICATORS) do
 	PRIORITY_ELEMENTS[#PRIORITY_ELEMENTS + 1] = info.key
 	PRIORITY_OUF_ELEMENTS[info.key] = info.element
+end
+
+local function UpdateSpots()
+	ns:UpdateElements()
+	ns:DeferMethod(ns, "UpdatePixelGeometry")
 end
 
 local function FindPriorityGroupIndex(key)
@@ -74,7 +93,7 @@ function ns:RemovePriorityGroup(key)
 		end
 	end
 
-	ns:UpdateElements()
+	UpdateSpots()
 end
 
 local DEFAULT_GROUP_LABEL = "Center Icons"
@@ -111,7 +130,7 @@ function ns:ResetPriorityGroups()
 	db.nextPriorityGroupId = nil
 
 	ns:SeedDefaultPriorityGroup()
-	ns:UpdateElements()
+	UpdateSpots()
 end
 
 function ns:ResetPriorityMembers(unit)
@@ -144,14 +163,14 @@ end
 
 function ns:ClearPriorityMembers(unit)
 	ns:StoreUnit(unit, "groups", nil)
-	ns:UpdateElements()
+	UpdateSpots()
 end
 
 function ns:CopyPriorityMembers(fromUnit, toUnit)
 	local groups = ns:ReadUnit(fromUnit, "groups")
 
 	ns:StoreUnit(toUnit, "groups", groups and CopyTable(groups) or nil)
-	ns:UpdateElements()
+	UpdateSpots()
 end
 
 function ns:GetPriorityMembers(unit, key)
@@ -219,7 +238,7 @@ function ns:AddPriorityMember(unit, key, element)
 
 	members[#members + 1] = element
 
-	ns:UpdateElements()
+	UpdateSpots()
 end
 
 function ns:RemovePriorityMember(unit, key, element)
@@ -230,7 +249,7 @@ function ns:RemovePriorityMember(unit, key, element)
 		table.remove(members, index)
 	end
 
-	ns:UpdateElements()
+	UpdateSpots()
 end
 
 function ns:MovePriorityMember(unit, key, element, delta)
@@ -246,7 +265,7 @@ function ns:MovePriorityMember(unit, key, element, delta)
 		members[index], members[target] = members[target], members[index]
 	end
 
-	ns:UpdateElements()
+	UpdateSpots()
 end
 
 local function PriorityWanted(frame)

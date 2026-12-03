@@ -828,13 +828,14 @@ local function ApplyLevel(frame, region, unit, element)
 end
 
 local function PlaceIcon(frame, region, unit, element)
-	local point = ns:GetElementAnchor(unit, element)
-	local x, y = ns:GetElementOffset(unit, element)
-	local size = ns:GetElementSize(unit, element)
+	local source = ns:GetPriorityGroupOf(unit, element) or element
+	local point = ns:GetElementAnchor(unit, source)
+	local x, y = ns:GetElementOffset(unit, source)
+	local size = ns:GetElementSize(unit, source)
 
 	ApplyLevel(frame, region, unit, element)
 	region:ClearAllPoints()
-	ns:SetPoint(region, point, ns:GetAttachTarget(frame, unit, element, frame), point, x, y)
+	ns:SetPoint(region, point, ns:GetAttachTarget(frame, unit, source, frame), point, x, y)
 	ns:SetSize(region, size, size)
 
 	return size
