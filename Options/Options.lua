@@ -3207,11 +3207,14 @@ local function BuildWindow()
 		labels[index] = info.label
 	end
 
+	labels[#labels + 1] = "Raid"
+
 	unitTabs = ns:CreateTabSystem(frame, labels, function(index)
 		unitIndex = index
 		BuildList()
 	end)
 	unitTabs:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -28)
+	unitTabs:SetTabEnabled(#labels, false, "Work in progress")
 
 	local sharedFont = CreateFont("oUF_ManiaSharedTabFont")
 	sharedFont:CopyFontObject(GameFontNormal)
