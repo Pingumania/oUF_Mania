@@ -251,6 +251,18 @@ local function ReadSummonIcon(unit)
 	end
 end
 
+local function ReadGhostIcon(unit)
+	if UnitIsGhost(unit) then
+		return Icon("Ghost")
+	end
+end
+
+local function ReadDeadIcon(unit)
+	if UnitIsDead(unit) then
+		return Icon("Dead")
+	end
+end
+
 local function ReadRaidTargetIcon(unit)
 	local index = GetRaidTargetIndex(unit)
 
@@ -278,3 +290,5 @@ IconTag("phase", "UNIT_PHASE UNIT_FLAGS UNIT_CTR_OPTIONS UNIT_CONNECTION", ReadP
 IconTag("resurrect", "INCOMING_RESURRECT_CHANGED", ReadResurrectIcon)
 IconTag("summon", "INCOMING_SUMMON_CHANGED", ReadSummonIcon)
 IconTag("raidtarget", "RAID_TARGET_UPDATE", ReadRaidTargetIcon)
+IconTag("ghost", "UNIT_HEALTH UNIT_FLAGS", ReadGhostIcon)
+IconTag("dead", "UNIT_HEALTH", ReadDeadIcon)

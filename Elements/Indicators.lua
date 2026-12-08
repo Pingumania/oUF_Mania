@@ -36,6 +36,8 @@ local ICON_FILES = {
 	["RaidFrame-Icon-Phasing"] = { size = 44, canvas = 64 },
 	["RaidFrame-Icon-Rez"] = { size = 44, canvas = 64 },
 	["RaidFrame-Icon-SummonPending"] = { size = 44, canvas = 64 },
+	["Ghost"] = { size = 128, canvas = 128 },
+	["Dead"] = { size = 128, canvas = 128 },
 }
 
 for atlas, info in pairs(ICON_FILES) do
