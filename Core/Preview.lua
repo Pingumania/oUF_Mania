@@ -207,12 +207,15 @@ local function RunPreviewSwing(swingTimer)
 
 	for _, key in ipairs(ns.SWING_BAR_KEYS) do
 		bar = swingTimer[key]
-		bar.previewDuration:SetTimeFromStart(GetTime(), SWING_PREVIEW_DURATION)
-		bar:SetTimerDuration(bar.previewDuration, Enum.StatusBarInterpolation.Immediate, Enum.StatusBarTimerDirection.ElapsedTime)
 
-		if bar.Time then
-			bar.Time.binding:SetEnabled(true)
-			bar.Time.binding:SetDuration(bar.previewDuration)
+		if bar then
+			bar.previewDuration:SetTimeFromStart(GetTime(), SWING_PREVIEW_DURATION)
+			bar:SetTimerDuration(bar.previewDuration, Enum.StatusBarInterpolation.Immediate, Enum.StatusBarTimerDirection.ElapsedTime)
+
+			if bar.Time then
+				bar.Time.binding:SetEnabled(true)
+				bar.Time.binding:SetDuration(bar.previewDuration)
+			end
 		end
 	end
 end
@@ -223,17 +226,22 @@ function ns:StartSwingPreview(frame)
 	end
 
 	local swingTimer = frame.SwingTimer
+	local count = 0
 	local bar
 
 	ns:SetOUFElement(frame, "SwingTimer", false)
 
 	for _, key in ipairs(ns.SWING_BAR_KEYS) do
 		bar = swingTimer[key]
-		bar.previewDuration = bar.previewDuration or C_DurationUtil.CreateDuration()
-		bar:Show()
+
+		if bar then
+			bar.previewDuration = bar.previewDuration or C_DurationUtil.CreateDuration()
+			bar:Show()
+			count = count + 1
+		end
 	end
 
-	frame.swingCount = #ns.SWING_BAR_KEYS
+	frame.swingCount = count
 	RunPreviewSwing(swingTimer)
 
 	swingPreviews[frame] = C_Timer.NewTicker(SWING_PREVIEW_DURATION, function()
@@ -253,7 +261,7 @@ function ns:StopSwingPreview(frame)
 	frame.swingCount = nil
 
 	for _, key in ipairs(ns.SWING_BAR_KEYS) do
-		frame.SwingTimer[key].timeText.binding:SetEnabled(false)
+		frame.SwingTimer.bars[key].timeText.binding:SetEnabled(false)
 	end
 end
 

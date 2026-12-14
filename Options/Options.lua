@@ -159,10 +159,10 @@ local ADD_BUTTON_WIDTH = 60
 
 local EMPTY = {}
 
-local SWING_BAR_COLORS = {
-	{ key = "swingtimerMainHand", label = "Main hand color" },
-	{ key = "swingtimerOffHand", label = "Off hand color" },
-	{ key = "swingtimerRanged", label = "Ranged color" },
+local SWING_BARS = {
+	{ key = "swingtimerMainHand", label = "Main hand" },
+	{ key = "swingtimerOffHand", label = "Off hand" },
+	{ key = "swingtimerRanged", label = "Ranged" },
 }
 
 local ICON_SIDES = { "LEFT", "RIGHT" }
@@ -1189,6 +1189,10 @@ local DETAIL_ROWS = {
 			row = AddShownRow(body, row, "Only show in combat", unit, "swingtimerCombat")
 			row = AddShownRow(body, row, "Show timer", unit, "swingtimerTime")
 
+			for _, entry in ipairs(SWING_BARS) do
+				row = AddShownRow(body, row, "Show " .. entry.label:lower() .. " bar", unit, entry.key)
+			end
+
 			row = AddShownRow(body, row, "Separate bars", unit, "swingtimerSeparate", function()
 				ReflowBody(body)
 			end)
@@ -1207,8 +1211,8 @@ local DETAIL_ROWS = {
 
 		AddSection(body, "Bar colors")
 
-		for _, entry in ipairs(SWING_BAR_COLORS) do
-			row = AddElementColorRow(body, row, entry.label, unit, entry.key)
+		for _, entry in ipairs(SWING_BARS) do
+			row = AddElementColorRow(body, row, entry.label .. " color", unit, entry.key)
 		end
 
 		return row

@@ -14,7 +14,7 @@ local function SwingTimerPostUpdate(element)
 	local count = 0
 
 	for _, key in ipairs(SWING_BAR_KEYS) do
-		if element[key]:IsShown() then
+		if element.bars[key]:IsShown() then
 			count = count + 1
 		end
 	end
@@ -51,6 +51,7 @@ local function CreateSwingTimer(frame)
 	swingTimer.box:SetAllPoints()
 
 	swingFormatter = swingFormatter or CreateSwingFormatter()
+	swingTimer.bars = {}
 
 	local bar, time
 
@@ -71,6 +72,7 @@ local function CreateSwingTimer(frame)
 		time.binding:SetEnabled(false)
 		bar.timeText = time
 
+		swingTimer.bars[key] = bar
 		swingTimer[key] = bar
 	end
 
@@ -123,12 +125,30 @@ function ns:ApplySwingTimerTime(frame)
 	local bar
 
 	for _, key in ipairs(SWING_BAR_KEYS) do
-		bar = frame.SwingTimer[key]
+		bar = frame.SwingTimer.bars[key]
 		bar.Time = shown and bar.timeText or nil
 		bar.timeText:SetShown(shown)
 
 		if not shown then
 			bar.timeText.binding:SetEnabled(false)
+		end
+	end
+end
+
+function ns:ApplySwingTimerBars(frame)
+	local swingTimer = frame.SwingTimer
+	local bar, shown
+
+	for _, key in ipairs(SWING_BAR_KEYS) do
+		bar = swingTimer.bars[key]
+		shown = ns:IsElementShown(frame.unitKey, SWING_TIMER_KEY .. key)
+
+		if (swingTimer[key] ~= nil) ~= shown then
+			ns:StopSwingPreview(frame)
+			frame:DisableElement("SwingTimer")
+			frame.swingCount = nil
+			swingTimer[key] = shown and bar or nil
+			bar:Hide()
 		end
 	end
 end
@@ -159,7 +179,7 @@ function ns:ApplySwingTimerColors(frame)
 	local unit = frame.unitKey
 
 	for _, key in ipairs(SWING_BAR_KEYS) do
-		frame.SwingTimer[key]:SetStatusBarColor(ns:GetElementColor(unit, SWING_TIMER_KEY .. key))
+		frame.SwingTimer.bars[key]:SetStatusBarColor(ns:GetElementColor(unit, SWING_TIMER_KEY .. key))
 	end
 end
 
@@ -220,7 +240,7 @@ function ns.PlaceSwingTimer(frame, _, placement, stackY)
 	swingTimer.box:SetShown(not separate)
 
 	for _, key in ipairs(SWING_BAR_KEYS) do
-		bar = swingTimer[key]
+		bar = swingTimer.bars[key]
 		box = bar.box
 		box:SetShown(separate and bar:IsShown())
 		bar.backgroundPanel = nil
@@ -276,11 +296,11 @@ function ns:CreateSwingTimer(frame, texts)
 	frame.SwingTimer = CreateSwingTimer(frame)
 
 	for _, key in ipairs(SWING_BAR_KEYS) do
-		frame.backgroundBars[#frame.backgroundBars + 1] = frame.SwingTimer[key]
+		frame.backgroundBars[#frame.backgroundBars + 1] = frame.SwingTimer.bars[key]
 	end
 	ns:ApplySwingTimerColors(frame)
 
 	for _, key in ipairs(SWING_BAR_KEYS) do
-		texts[#texts + 1] = frame.SwingTimer[key].timeText
+		texts[#texts + 1] = frame.SwingTimer.bars[key].timeText
 	end
 end

@@ -997,7 +997,7 @@ function ns:ApplyMedia()
 
 		if frame.SwingTimer and texture then
 			for _, key in ipairs(ns.SWING_BAR_KEYS) do
-				frame.SwingTimer[key]:SetStatusBarTexture(texture)
+				frame.SwingTimer.bars[key]:SetStatusBarTexture(texture)
 			end
 
 			ns:ApplySwingTimerColors(frame)
