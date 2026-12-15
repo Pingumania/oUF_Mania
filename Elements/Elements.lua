@@ -101,6 +101,7 @@ function ns:ApplyTags(frame)
 end
 
 local HEALTH_RESERVE_TEXT = "00000"
+local CAST_TIME_RESERVE_TEXT = "00.0s"
 
 local measure = UIParent:CreateFontString()
 measure:Hide()
@@ -152,6 +153,12 @@ function ns:PlaceElements(frame)
 		end
 
 		ns:SetPoint(elements.name, "RIGHT", elements.health, "RIGHT", -(healthWidth + ns.TEXT_PADDING), 0)
+	end
+
+	if frame.Castbar then
+		measure:SetFont(frame.Castbar.Time:GetFont())
+		measure:SetText(CAST_TIME_RESERVE_TEXT)
+		frame.Castbar.Time:SetWidth(measure:GetUnboundedStringWidth())
 	end
 
 	ns:PlaceIndicators(frame)
