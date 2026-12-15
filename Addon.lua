@@ -182,7 +182,7 @@ ns.Defaults = {
 			anchor = { default = "LEFT", targettarget = "CENTER" },
 			tag = { default = "[mania:difficulty][mania:smartlevel<$ ][mania:reset]" .. NAME_TAG, pet = "[name]",
 				focus = "[name]", boss = "[name]", targettarget = NAME_TAG },
-			width = { targettarget = 100, party = 85 },
+			widthPercent = { targettarget = 85, party = 60 },
 			hidden = { player = true },
 		},
 		health = {

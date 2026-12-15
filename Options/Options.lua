@@ -1373,14 +1373,14 @@ local function BuildElementPage(body, unit, info)
 			TagShownRows(body, spotFrom, NotInSpot)
 		end
 
-		if ns:HasElementWidth(key) then
-			row = AddSliderRow(body, row, "Max width (0 = unlimited)", 0, 300, function()
-				return ns:GetElementWidth(unit, key)
+		if key == "name" then
+			row = AddSliderRow(body, row, "Max width (%)", 10, 100, function()
+				return ns:GetNameWidth(unit)
 			end, function(value)
-				ns:SetElementWidth(unit, key, value)
+				ns:SetNameWidth(unit, value)
 			end)
 
-			Track(body, row, unit, "widths", key)
+			Track(body, row, unit, "widthPercents", key)
 		end
 
 		if ns:HasElementLevel(key) then

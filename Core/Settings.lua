@@ -6,7 +6,7 @@ local EMPTY = {}
 
 ns.ALL_KEY = "all"
 ns.ELEMENT_GROUPS = {
-	"elements", "offsets", "anchors", "widths", "sizes", "tags", "levels", "colors",
+	"elements", "offsets", "anchors", "widths", "widthPercents", "sizes", "tags", "levels", "colors",
 	"alphas", "placements", "modes", "pixels", "positions", "fonts", "fontSizes", "outlines",
 	"shadows", "smoothTexts", "bgModes", "bgColors", "bgAlphas", "layouts", "attachments", "anchorFrames",
 }
@@ -602,16 +602,12 @@ function ns:GetAttachTarget(frame, unit, element, default)
 	return default
 end
 
-function ns:HasElementWidth(element)
-	return Info(element).tag ~= nil
+function ns:GetNameWidth(unit)
+	return ns:ReadElement(unit, "widthPercents", "name") or UnitDefault(unit, "name", "widthPercent") or 100
 end
 
-function ns:GetElementWidth(unit, element)
-	return ns:ReadElement(unit, "widths", element) or UnitDefault(unit, element, "width") or 0
-end
-
-function ns:SetElementWidth(unit, element, width)
-	ns:StoreGeometry(unit, "widths", element, width)
+function ns:SetNameWidth(unit, value)
+	ns:StoreGeometry(unit, "widthPercents", "name", value)
 end
 
 function ns:HasElementLevel(element)

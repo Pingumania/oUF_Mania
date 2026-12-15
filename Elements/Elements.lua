@@ -119,41 +119,40 @@ end
 local function PlaceText(frame, text, unit, element)
 	local point = ns:GetElementAnchor(unit, element)
 	local x, y = ns:GetElementOffset(unit, element)
-	local width = ns:GetElementWidth(unit, element)
+	local target = ns:GetAttachTarget(frame, unit, element, frame.healthBox)
 
 	text:ClearAllPoints()
 	text:SetJustifyH(point)
-	ns:SetPoint(text, point, ns:GetAttachTarget(frame, unit, element, frame.healthBox), point, TextInset(point) + x, y)
+	ns:SetPoint(text, point, target, point, TextInset(point) + x, y)
 
-	if width > 0 then
-		ns:SetWidth(text, width)
-	else
-		text:SetWidth(0)
-	end
-
-	return point, width
+	return point, target
 end
 
 function ns:PlaceElements(frame)
 	local unit = frame.unitKey
 	local elements = frame.elements
 
-	local healthPoint, healthWidth = PlaceText(frame, elements.health, unit, "health")
-	local namePoint, nameWidth = PlaceText(frame, elements.name, unit, "name")
+	local healthPoint = PlaceText(frame, elements.health, unit, "health")
+	local namePoint, nameTarget = PlaceText(frame, elements.name, unit, "name")
+	local targetWidth = ns:GetUnitSizes(unit)
+
+	if nameTarget == frame.healthBox then
+		targetWidth = targetWidth - 2 * ns.BAR_INSET
+	end
+
+	local nameWidth = targetWidth * ns:GetNameWidth(unit) / 100 - 2 * ns.TEXT_PADDING
 
 	for _, key in ipairs(ns.CUSTOM_TEXT_ELEMENTS) do
 		PlaceText(frame, elements[key], unit, key)
 	end
 
-	if nameWidth == 0 and namePoint == "LEFT" and healthPoint == "RIGHT" then
-		if healthWidth == 0 then
-			measure:SetFont(elements.health:GetFont())
-			measure:SetText(HEALTH_RESERVE_TEXT)
-			healthWidth = measure:GetUnboundedStringWidth()
-		end
-
-		ns:SetPoint(elements.name, "RIGHT", elements.health, "RIGHT", -(healthWidth + ns.TEXT_PADDING), 0)
+	if namePoint == "LEFT" and healthPoint == "RIGHT" then
+		measure:SetFont(elements.health:GetFont())
+		measure:SetText(HEALTH_RESERVE_TEXT)
+		nameWidth = math.min(nameWidth, targetWidth - measure:GetUnboundedStringWidth() - 3 * ns.TEXT_PADDING)
 	end
+
+	ns:SetWidth(elements.name, math.max(nameWidth, 1))
 
 	if frame.Castbar then
 		measure:SetFont(frame.Castbar.Time:GetFont())
