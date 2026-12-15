@@ -273,6 +273,7 @@ function ns:CreateCastbar(frame, texts)
 
 	local castbarTime = ns:CreateText(castbar, "RIGHT", frame.unitKey, "castbarTime")
 	castbarTime:SetPoint("RIGHT", castbar, "RIGHT", -ns.TEXT_PADDING, 0)
+	castbarText:SetPoint("RIGHT", castbarTime, "LEFT", -ns.TEXT_PADDING, 0)
 	castbar.Time = castbarTime
 
 	local spark = castbar:CreateTexture(nil, "OVERLAY")
