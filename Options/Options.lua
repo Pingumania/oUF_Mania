@@ -1175,16 +1175,6 @@ local DETAIL_ROWS = {
 		AddSection(body, "Spell name")
 		row = AddFontRows(body, row, unit, "castbarText", "")
 
-		if not shared then
-			row = AddSliderRow(body, row, "Max width (0 = unlimited)", 0, 300, function()
-				return ns:GetElementWidth(unit, "castbarText")
-			end, function(value)
-				ns:SetElementWidth(unit, "castbarText", value)
-			end)
-
-			Track(body, row, unit, "widths", "castbarText")
-		end
-
 		AddSection(body, "Cast time")
 		return AddFontRows(body, row, unit, "castbarTime", "")
 	end,
