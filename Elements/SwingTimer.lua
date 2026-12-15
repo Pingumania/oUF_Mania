@@ -5,7 +5,9 @@ local SWING_COMBAT_KEY = "swingtimerCombat"
 local SWING_TIME_KEY = "swingtimerTime"
 local SWING_SEPARATE_KEY = "swingtimerSeparate"
 local SWING_GAP_KEY = "swingtimerGap"
+local SWING_UP_KEY = "swingtimerUp"
 local SWING_BAR_KEYS = { "MainHand", "OffHand", "Ranged" }
+local SWING_BAR_KEYS_UP = { "Ranged", "OffHand", "MainHand" }
 
 ns.SWING_BAR_KEYS = SWING_BAR_KEYS
 
@@ -49,6 +51,7 @@ local function CreateSwingTimer(frame)
 
 	swingTimer.box = CreateSwingBox(swingTimer)
 	swingTimer.box:SetAllPoints()
+	swingTimer.anchor = CreateFrame("Frame", nil, frame)
 
 	swingFormatter = swingFormatter or CreateSwingFormatter()
 	swingTimer.bars = {}
@@ -153,14 +156,16 @@ function ns:ApplySwingTimerBars(frame)
 	end
 end
 
-function ns:ApplySwingTimerSeparate(frame)
+function ns:ApplySwingTimerLayout(frame)
 	local separate = ns:IsElementShown(frame.unitKey, SWING_SEPARATE_KEY)
+	local up = ns:IsElementShown(frame.unitKey, SWING_UP_KEY)
 
-	if frame.swingSeparate == separate then
+	if frame.swingSeparate == separate and frame.swingUp == up then
 		return
 	end
 
 	frame.swingSeparate = separate
+	frame.swingUp = up
 	ns:DeferMethod(ns, "UpdatePixelGeometry", frame.unitKey)
 end
 
@@ -209,17 +214,26 @@ function ns.PlaceSwingTimer(frame, _, placement, stackY)
 	end
 
 	local unit = frame.unitKey
-	local height = ns:GetElementSize(unit, SWING_TIMER_KEY)
+	local pixel = ns:PixelSize(swingTimer)
+	local height = Round(ns:GetElementSize(unit, SWING_TIMER_KEY) / pixel) * pixel
+	local inset = Round(ns.BAR_INSET / pixel) * pixel
 	local separate = frame.swingSeparate
-	local gap = ns:GetElementSize(unit, SWING_GAP_KEY) - ns.BAR_INSET
-	local count = 0
-	local x, y, previous, bar, box, above
+	local gap = Round((ns:GetElementSize(unit, SWING_GAP_KEY) - ns.BAR_INSET) / pixel) * pixel
+	local up = placement == ns.PLACEMENT_FREE and frame.swingUp
+	local count, shown = 0, 0
+	local x, y, previous, bar, box, above, anchor, side
 
 	swingTimer:ClearAllPoints()
 
 	if placement == ns.PLACEMENT_FREE then
-		ns:PlaceDetached(swingTimer, frame, SWING_TIMER_KEY)
-		ns:SetWidth(swingTimer, ns:GetElementSize(unit, SWING_TIMER_KEY .. "Width"))
+		anchor = swingTimer.anchor
+		anchor:ClearAllPoints()
+		ns:PlaceDetached(anchor, frame, SWING_TIMER_KEY)
+		ns:SetSize(anchor, ns:GetElementSize(unit, SWING_TIMER_KEY .. "Width"), height + 2 * inset)
+		ns:SnapToPixelGrid(anchor)
+		side = up and "BOTTOM" or "TOP"
+		ns:SetPoint(swingTimer, side .. "LEFT", anchor, side .. "LEFT", 0, 0)
+		ns:SetPoint(swingTimer, side .. "RIGHT", anchor, side .. "RIGHT", 0, 0)
 	elseif placement == ns.PLACEMENT_ABOVE then
 		x, y = ns:GetElementOffset(unit, SWING_TIMER_KEY)
 		above = frame.headerBar:IsShown() and frame.headerBar or frame
@@ -231,15 +245,9 @@ function ns.PlaceSwingTimer(frame, _, placement, stackY)
 		ns:SetPoint(swingTimer, "TOPRIGHT", frame, "BOTTOMRIGHT", x, stackY + y)
 	end
 
-	ns:SetHeight(swingTimer, GetSwingTimerHeight(frame) + 2 * ns.BAR_INSET)
-
-	if placement == ns.PLACEMENT_FREE then
-		ns:SnapToPixelGrid(swingTimer)
-	end
-
 	swingTimer.box:SetShown(not separate)
 
-	for _, key in ipairs(SWING_BAR_KEYS) do
+	for _, key in ipairs(up and SWING_BAR_KEYS_UP or SWING_BAR_KEYS) do
 		bar = swingTimer.bars[key]
 		box = bar.box
 		box:SetShown(separate and bar:IsShown())
@@ -257,12 +265,13 @@ function ns.PlaceSwingTimer(frame, _, placement, stackY)
 				ns:SetPoint(box, "TOPRIGHT", swingTimer, "TOPRIGHT", 0, 0)
 			end
 
-			ns:SetHeight(box, height + 2 * ns.BAR_INSET)
-			ns:SetPoint(bar, "TOPLEFT", box, "TOPLEFT", ns.BAR_INSET, -ns.BAR_INSET)
-			ns:SetPoint(bar, "TOPRIGHT", box, "TOPRIGHT", -ns.BAR_INSET, -ns.BAR_INSET)
+			ns:SetHeight(box, height + 2 * inset)
+			ns:SetPoint(bar, "TOPLEFT", box, "TOPLEFT", inset, -inset)
+			ns:SetPoint(bar, "TOPRIGHT", box, "TOPRIGHT", -inset, -inset)
 			ns:SetHeight(bar, height)
 			ns:SetBorderDividers(box, nil, nil, height)
 			bar.backgroundPanel = box.borderPanels[1]
+			shown = shown + 1
 			previous = box
 		elseif bar:IsShown() then
 			bar:ClearAllPoints()
@@ -271,8 +280,8 @@ function ns.PlaceSwingTimer(frame, _, placement, stackY)
 				ns:SetPoint(bar, "TOPLEFT", previous, "BOTTOMLEFT", 0, 0)
 				ns:SetPoint(bar, "TOPRIGHT", previous, "BOTTOMRIGHT", 0, 0)
 			else
-				ns:SetPoint(bar, "TOPLEFT", swingTimer, "TOPLEFT", ns.BAR_INSET, -ns.BAR_INSET)
-				ns:SetPoint(bar, "TOPRIGHT", swingTimer, "TOPRIGHT", -ns.BAR_INSET, -ns.BAR_INSET)
+				ns:SetPoint(bar, "TOPLEFT", swingTimer, "TOPLEFT", inset, -inset)
+				ns:SetPoint(bar, "TOPRIGHT", swingTimer, "TOPRIGHT", -inset, -inset)
 			end
 
 			ns:SetHeight(bar, height)
@@ -280,6 +289,12 @@ function ns.PlaceSwingTimer(frame, _, placement, stackY)
 			swingAnchors[count] = bar
 			previous = bar
 		end
+	end
+
+	if separate then
+		ns:SetHeight(swingTimer, math.max(shown, 1) * (height + 2 * inset) + math.max(shown - 1, 0) * gap)
+	else
+		ns:SetHeight(swingTimer, math.max(count, 1) * height + 2 * inset)
 	end
 
 	ns:SetBorderDividers(swingTimer.box, swingAnchors, count - 1, height)

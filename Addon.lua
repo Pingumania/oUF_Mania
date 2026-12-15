@@ -337,6 +337,7 @@ ns.Defaults = {
 		swingtimerTime = { hidden = { default = true } },
 		swingtimerSeparate = { hidden = { default = true } },
 		swingtimerGap = { size = { default = 6 } },
+		swingtimerUp = { hidden = { default = true } },
 		swingtimerMainHand = { color = { 1, 0.82, 0 } },
 		swingtimerOffHand = { color = { 1, 0.5, 0 } },
 		swingtimerRanged = { color = { 0.4, 0.8, 1 } },

@@ -165,6 +165,11 @@ local SWING_BARS = {
 	{ key = "swingtimerRanged", label = "Ranged" },
 }
 
+local SWING_GROWTH_OPTIONS = {
+	{ value = "DOWN", label = "Down" },
+	{ value = "UP", label = "Up" },
+}
+
 local ICON_SIDES = { "LEFT", "RIGHT" }
 local SHIELD_SIDES = { "LEFT", "CENTER", "RIGHT" }
 
@@ -1192,6 +1197,20 @@ local DETAIL_ROWS = {
 			for _, entry in ipairs(SWING_BARS) do
 				row = AddShownRow(body, row, "Show " .. entry.label:lower() .. " bar", unit, entry.key)
 			end
+
+			local growFrom = #body.controls + 1
+
+			row = AddDropdownRow(body, row, "Grow direction", SWING_GROWTH_OPTIONS, function()
+				return ns:IsElementShown(unit, "swingtimerUp") and "UP" or "DOWN"
+			end, function(value)
+				ns:SetElementShown(unit, "swingtimerUp", value == "UP")
+			end)
+
+			Track(body, row, unit, "elements", "swingtimerUp")
+
+			TagRows(body, growFrom, function()
+				return ns:GetElementPlacement(unit, "swingtimer") == ns.PLACEMENT_FREE
+			end)
 
 			row = AddShownRow(body, row, "Separate bars", unit, "swingtimerSeparate", function()
 				ReflowBody(body)

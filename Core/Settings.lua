@@ -30,7 +30,7 @@ ns.ELEMENT_CHILDREN = {
 	classresource = { "classresourceWidth" },
 	additionalpower = { "additionalpowerWidth" },
 	swingtimer = {
-		"swingtimerWidth", "swingtimerCombat", "swingtimerTime", "swingtimerSeparate", "swingtimerGap",
+		"swingtimerWidth", "swingtimerCombat", "swingtimerTime", "swingtimerSeparate", "swingtimerGap", "swingtimerUp",
 		"swingtimerMainHand", "swingtimerOffHand", "swingtimerRanged",
 	},
 	threat = { "threatBorder" },
