@@ -68,6 +68,7 @@ local MANIA_TAGS = {
 	{ tag = "[mania:maxhp]", text = "Maximum health, abbreviated", sample = "58.0k" },
 	{ tag = "[mania:curpp]", text = "Current power, abbreviated", sample = "850" },
 	{ tag = "[mania:maxpp]", text = "Maximum power, abbreviated", sample = "1.0k" },
+	{ tag = "[mania:name]", text = "Unit name, in Latin letters if enabled under General", sample = "Thrall" },
 	{ tag = "[mania:smartlevel]", text = "Same as [smartlevel], blank once at max level",
 		sample = "70+" },
 	{ tag = "[mania:difficulty]", text = "Color prefix: level difficulty, friendly units included",

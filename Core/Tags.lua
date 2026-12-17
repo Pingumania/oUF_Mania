@@ -154,9 +154,33 @@ end
 oUF.Tags.Events["mania:difficulty"] = "UNIT_FACTION UNIT_LEVEL PLAYER_LEVEL_CHANGED"
 oUF.Tags.SharedEvents.PLAYER_LEVEL_CHANGED = true
 
+local latinNames = {}
+
+local function Transliterate(name)
+	if not (name and ns.db.transliterateNames) then
+		return name
+	end
+
+	if issecretvalue(name) then
+		return C_Intl.Transliterate(name, "Any-Latin; Latin-ASCII")
+	end
+
+	if not latinNames[name] then
+		latinNames[name] = C_Intl.Transliterate(name, "Any-Latin; Latin-ASCII")
+	end
+
+	return latinNames[name]
+end
+
+oUF.Tags.Methods["mania:name"] = function(unit, realUnit)
+	return Transliterate(UnitName(realUnit or unit))
+end
+
+oUF.Tags.Events["mania:name"] = oUF.Tags.Events["name"]
+
 if ns:IsForever() then
 	oUF.Tags.Methods["mania:firstname"] = function(unit, realUnit)
-		return (UnitNameUnmodified(realUnit or unit))
+		return Transliterate(UnitNameUnmodified(realUnit or unit))
 	end
 
 	oUF.Tags.Events["mania:firstname"] = oUF.Tags.Events["name"]

@@ -116,7 +116,7 @@ local OVERLAY_LEVEL = ns.FRAME_LEVEL.OVERLAY
 
 local PREDICTION_ALPHA = 0.55
 
-local NAME_TAG = ns:IsForever() and "[mania:firstname]" or "[name]"
+local NAME_TAG = ns:IsForever() and "[mania:firstname]" or "[mania:name]"
 
 ns.Defaults = {
 	iconSize = 12,
@@ -180,8 +180,8 @@ ns.Defaults = {
 		tempLoss = { color = { 0.25, 0.08, 0.08 }, alpha = 1 },
 		name = {
 			anchor = { default = "LEFT", targettarget = "CENTER" },
-			tag = { default = "[mania:difficulty][mania:smartlevel<$ ][mania:reset]" .. NAME_TAG, pet = "[name]",
-				focus = "[name]", boss = "[name]", targettarget = NAME_TAG },
+			tag = { default = "[mania:difficulty][mania:smartlevel<$ ][mania:reset]" .. NAME_TAG, pet = "[mania:name]",
+				focus = "[mania:name]", boss = "[mania:name]", targettarget = NAME_TAG },
 			widthPercent = { targettarget = 85, party = 60 },
 			hidden = { player = true },
 		},

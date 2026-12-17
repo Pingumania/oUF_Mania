@@ -893,10 +893,17 @@ local function BuildGeneralPage(body)
 
 	AddSection(body, "Tags")
 
-	AddSliderRow(body, nil, "Icon tag size", ICON_SIZE_MIN, ICON_SIZE_MAX, function()
+	row = AddSliderRow(body, nil, "Icon tag size", ICON_SIZE_MIN, ICON_SIZE_MAX, function()
 		return ns:GetIconTagSize()
 	end, function(value)
 		ns:SetIconTagSize(value)
+	end)
+
+	AddToggleRow(body, row, "Show names in Latin letters", function()
+		return ns.db.transliterateNames
+	end, function(value)
+		ns.db.transliterateNames = value
+		ns:UpdateTags()
 	end)
 
 	ReflowBody(body)
