@@ -198,6 +198,21 @@ local function RedrawText(text)
 	end
 end
 
+local fontObjects = {}
+local fontObjectCount = 0
+
+local function GetFontObject(font, size, outline)
+	local key = font..size..outline
+	if not fontObjects[key] then
+		fontObjectCount = fontObjectCount + 1
+		fontObjects[key] = CreateFont("oUF_ManiaFont"..fontObjectCount)
+		fontObjects[key]:SetFontObject(Tooltip_Med)
+		fontObjects[key]:SetFont(font, size, outline)
+	end
+
+	return fontObjects[key]
+end
+
 function ns:ApplyFont(text, unit, scale)
 	local key = text.fontKey
 	local font = LSM:Fetch("font", ns:GetTextFont(unit, key))
@@ -209,9 +224,7 @@ function ns:ApplyFont(text, unit, scale)
 	end
 	local shadow = ns:HasTextShadow(unit, key) and 1 or 0
 
-	if not (font and text:SetFont(font, size, outline)) then
-		text:SetFont(GameFontNormal:GetFont(), size, outline)
-	end
+	text:SetFontObject(GetFontObject(font or GameFontNormal:GetFont(), size, outline))
 
 	text:SetShadowColor(0, 0, 0, 1)
 	text:SetShadowOffset(shadow, -shadow)
